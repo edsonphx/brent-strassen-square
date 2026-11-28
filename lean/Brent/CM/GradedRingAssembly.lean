@@ -26,7 +26,7 @@ structure Presentation (A : Type*) [CommRing A] where
 variable (P : Presentation A)
 
 abbrev relation (i : ℕ) : Submodule A (P.term i) :=
-  (P.rel i).comap (P.term i).subtype
+  Submodule.comap (P.term i).subtype (P.rel i)
 
 /-- A component of the homogeneous quotient. Keep the presentation parameter
 visible to typeclass inference. -/

@@ -50,14 +50,12 @@ theorem projection_toAddMonoidHom (s : ℕ) : (projection f d s).toAddMonoidHom 
   apply DirectSum.addHom_ext
   intro n a
   change projection f d s (DirectSum.of _ n a) = _
-  rw [projection_of, DirectSum.map_of]
-  rfl
+  rw [projection_of, DirectSum.map_of] <;> rfl
 
 theorem projection_apply (s n : ℕ) (a : GrBase f d) :
     projection f d s a n = projectionPiece f d s n (a n) := by
   change (projection f d s).toAddMonoidHom a n = _
-  rw [projection_toAddMonoidHom, DirectSum.map_apply]
-  rfl
+  rw [projection_toAddMonoidHom, DirectSum.map_apply] <;> rfl
 
 theorem projection_surjective (s : ℕ) : Function.Surjective (projection f d s) := by
   change Function.Surjective (projection f d s).toAddMonoidHom
@@ -136,8 +134,7 @@ theorem projection_ker (s : ℕ) : RingHom.ker (projection f d s) = initialIdeal
     apply Ideal.sum_mem
     intro n _
     have hn : projectionPiece f d s n (x n) = 0 := by
-      rw [← projection_apply, RingHom.mem_ker.mp hx]
-      rfl
+      rw [← projection_apply, RingHom.mem_ker.mp hx] <;> rfl
     generalize he : x n = a at hn ⊢
     induction a using piece_induction (source f d 0) with
     | h a =>

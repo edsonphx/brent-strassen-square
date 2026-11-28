@@ -9,7 +9,7 @@ namespace Brent.CM.GradedPolynomial
 open IsLocalRing InitialForms GradedRingAssembly
 open scoped DirectSum BigOperators
 
-attribute [local instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable Classical.decEq
 
 variable {σ k : Type} [Fintype σ] [Field k]
 local notation "A" => MvPowerSeries σ k

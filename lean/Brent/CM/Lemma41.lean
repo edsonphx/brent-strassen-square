@@ -116,7 +116,7 @@ variable (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
 
 /-- `relI i n` inside `mⁿ`. -/
 abbrev relSub (i n : ℕ) : Submodule A (𝔪 ^ n : Ideal A) :=
-  (relI f d i n).comap (𝔪 ^ n : Ideal A).subtype
+  Submodule.comap (𝔪 ^ n : Ideal A).subtype (relI f d i n)
 
 /-- The degree-`n` piece of `gr_m A ⧸ (f₁*, …, f_i*)`. -/
 abbrev RPiece (i n : ℕ) : Type u := (𝔪 ^ n : Ideal A) ⧸ relSub f d i n
@@ -159,31 +159,30 @@ theorem mulR_injective (i n : ℕ) : Function.Injective (mulR f d hf i i n) := b
 theorem mulR_exact (i n : ℕ) :
     Function.Exact (mulR f d hf i i n) (projR f d i (n + d i)) := by
   intro y
-  induction y using Submodule.Quotient.induction_on with
-  | H a =>
-    rw [projR, Submodule.factor_mk, Submodule.Quotient.mk_eq_zero]
-    show (a : A) ∈ relI f d (i + 1) (n + d i) ↔ _
-    rw [relI, if_pos (by omega), Nat.add_sub_cancel]
-    constructor
-    · intro ha
-      obtain ⟨r, hr, c, hc, hrc⟩ := Submodule.mem_sup.mp ha
-      obtain ⟨b, hb, hbc⟩ := Ideal.mem_span_singleton_mul.mp hc
-      refine ⟨Submodule.Quotient.mk ⟨b, hb⟩, ?_⟩
-      rw [mulR, Submodule.mapQ_apply, Submodule.Quotient.eq]
-      show f i * b - (a : A) ∈ relI f d i (n + d i)
-      have : f i * b - (a : A) = -r := by rw [← hrc, hbc]; ring
+  obtain ⟨a, rfl⟩ := Submodule.mkQ_surjective (relSub f d i (n + d i)) y
+  rw [projR, Submodule.factor_mk, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+  show (a : A) ∈ relI f d (i + 1) (n + d i) ↔ _
+  rw [relI, if_pos (by omega), Nat.add_sub_cancel]
+  constructor
+  · intro ha
+    obtain ⟨r, hr, c, hc, hrc⟩ := Submodule.mem_sup.mp ha
+    obtain ⟨b, hb, hbc⟩ := Ideal.mem_span_singleton_mul.mp hc
+    refine ⟨Submodule.Quotient.mk ⟨b, hb⟩, ?_⟩
+    rw [mulR, Submodule.mapQ_apply, Submodule.Quotient.eq]
+    show f i * b - (a : A) ∈ relI f d i (n + d i)
+    have : f i * b - (a : A) = -r := by rw [← hrc, hbc]; ring
+    rw [this]
+    exact Submodule.neg_mem _ hr
+  · rintro ⟨q, hq⟩
+    induction q using Submodule.Quotient.induction_on with
+    | H b =>
+      rw [mulR, Submodule.mapQ_apply, Submodule.Quotient.eq] at hq
+      have h1 : f i * (b : A) - (a : A) ∈ relI f d i (n + d i) := hq
+      have h2 : f i * (b : A) ∈ Ideal.span {f i} * 𝔪 ^ n :=
+        Ideal.mem_span_singleton_mul.mpr ⟨b, b.2, rfl⟩
+      have : (a : A) = f i * b - (f i * b - a) := by ring
       rw [this]
-      exact Submodule.neg_mem _ hr
-    · rintro ⟨q, hq⟩
-      induction q using Submodule.Quotient.induction_on with
-      | H b =>
-        rw [mulR, Submodule.mapQ_apply, Submodule.Quotient.eq] at hq
-        have h1 : f i * (b : A) - (a : A) ∈ relI f d i (n + d i) := hq
-        have h2 : f i * (b : A) ∈ Ideal.span {f i} * 𝔪 ^ n :=
-          Ideal.mem_span_singleton_mul.mpr ⟨b, b.2, rfl⟩
-        have : (a : A) = f i * b - (f i * b - a) := by ring
-        rw [this]
-        exact Submodule.sub_mem _ (Submodule.mem_sup_right h2) (Submodule.mem_sup_left h1)
+      exact Submodule.sub_mem _ (Submodule.mem_sup_right h2) (Submodule.mem_sup_left h1)
 
 /-- `R i n ↪ A ⧸ m^(n+1)`-type bound: `R i n` is a quotient of `R 0 n`. -/
 noncomputable def incl0 (n : ℕ) : RPiece f d 0 n →ₗ[A] A ⧸ 𝔪 ^ (n + 1) :=

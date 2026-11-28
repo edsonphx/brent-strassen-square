@@ -10,6 +10,8 @@ namespace Brent.PaperDetails
 
 open QuadraticData
 
+set_option Elab.async false
+
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 0 in
 /-- The actual integer mixed coefficient in the worked example. -/
@@ -59,6 +61,7 @@ theorem int_vanishing_iff_mod (p : ℕ) (z : ℤ) (h : z.natAbs < p) :
 theorem minor_vanishing_iff_mod_prime {n : Type*} [Fintype n] [DecidableEq n]
     (p : ℕ) (M : Matrix n n ℤ) (h : M.det.natAbs < p) :
     (M.map (Int.cast : ℤ → ZMod p)).det = 0 ↔ M.det = 0 := by
+  change ((Int.castRingHom (ZMod p)).mapMatrix M).det = 0 ↔ M.det = 0
   rw [← RingHom.map_det (Int.castRingHom (ZMod p)) M]
   exact int_vanishing_iff_mod p M.det h
 

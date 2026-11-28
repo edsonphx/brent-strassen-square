@@ -8,7 +8,7 @@ of surjectivity or of equality of ideals is taken as an extra hypothesis
 in the final theorem. Source draft pending elaboration. -/
 namespace Brent.Formal.NormalEliminationZ3
 open MvPowerSeries Finsupp Brent.Z3 Brent.CM.LiftInstance
-open scoped BigOperators
+open scoped BigOperators Matrix
 
 set_option maxHeartbeats 0
 set_option maxRecDepth 100000
@@ -278,8 +278,7 @@ theorem normal_elimination_frozen_quotient :
   have hg : Function.Surjective g ∧ RingHom.ker g ≤ idealAt (strassenSquare R0) :=
     frozen_residual_map_of_free_bijective col hc eqn (frame_subst_bijective col hc eqn hu) b hb hab hba
   have hi : (idealAt (strassenSquare R0)).map g = residualIdeal Y := by
-    rw [idealAt, Ideal.map_span, ← Set.range_comp]
-    rfl
+    rw [idealAt, Ideal.map_span, ← Set.range_comp] <;> rfl
   refine ⟨col,eqn,Y,hc,he,hY,inverse_in_frame col hc eqn b hb hab, ?_, ?_, ?_⟩
   · intro j
     change subst (fun x => subst c (b x)) (eqAt (strassenSquare R0) (eqn j)) = 0
@@ -376,8 +375,7 @@ theorem normal_elimination_completion_baseChange :
   have hg := frozen_residual_map_of_free_bijective col hc eqn
     (frame_subst_bijective col hc eqn hu) b hb hab hba
   have hi : (idealAt (strassenSquare R0)).map g = residualIdeal Y := by
-    rw [idealAt, Ideal.map_span, ← Set.range_comp]
-    rfl
+    rw [idealAt, Ideal.map_span, ← Set.range_comp] <;> rfl
   refine ⟨col,eqn,Y,hc,he,hY,inverse_in_frame col hc eqn b hb hab,?_,
     ⟨(residualQuotientEquiv g hg.1 _ hg.2).trans (Ideal.quotEquivOfEq hi)⟩,?_⟩
   · intro j
@@ -422,8 +420,7 @@ theorem normal_elimination_completion_baseChange :
       rw [hmap]
       exact hh
     have hiK : (idealAt (strassenSquare K)).map gK = residualIdeal YK := by
-      rw [idealAt, Ideal.map_span, ← Set.range_comp]
-      rfl
+      rw [idealAt, Ideal.map_span, ← Set.range_comp] <;> rfl
     refine ⟨hYK,fun e => ?_,?_⟩
     · rw [map_subst_centered rho hY, map_eqAt_integral]
     · exact ⟨(sqEquiv K).trans ((residualQuotientEquiv gK hgK.1 _ hgK.2).trans

@@ -48,7 +48,8 @@ theorem mul_mem_filt {a : A} (ha : a ∈ maximalIdeal A) {n : ℕ} {b : A} (hb :
   exact Ideal.mul_mem_mul ha hc
 
 /-- `F (n + 1)` inside `F n`. -/
-abbrev filtSub (n : ℕ) : Submodule A (filt J n) := (filt J (n + 1)).comap (filt J n).subtype
+abbrev filtSub (n : ℕ) : Submodule A (filt J n) :=
+  Submodule.comap (filt J n).subtype (filt J (n + 1))
 
 /-- The graded piece `G n = F n ⧸ F (n + 1)`. -/
 abbrev grFam (n : ℕ) : Type u := filt J n ⧸ filtSub J n
@@ -65,7 +66,9 @@ theorem mulFilt_apply {a : A} (ha : a ∈ maximalIdeal A) (n : ℕ) (b : filt J 
 noncomputable def mulGr {a : A} (ha : a ∈ maximalIdeal A) (n : ℕ) :
     grFam J n →ₗ[A] grFam J (n + 1) :=
   Submodule.mapQ _ _ (mulFilt J ha n) fun b hb => by
-    show a * (b : A) ∈ filt J (n + 1 + 1)
+    change (b : A) ∈ filt J (n + 1) at hb
+    change ((mulFilt J ha n b : filt J (n + 1)) : A) ∈ filt J (n + 1 + 1)
+    rw [mulFilt_apply]
     exact mul_mem_filt J ha hb
 
 theorem mulGr_mk {a : A} (ha : a ∈ maximalIdeal A) (n : ℕ) (b : filt J n) :
@@ -91,34 +94,37 @@ theorem grVars_commutes : Commutes (grVars J x hx) := by
 
 /-- `G n ↪ A ⧸ F (n + 1)`. -/
 noncomputable def grIncl (n : ℕ) : grFam J n →ₗ[A] A ⧸ filt J (n + 1) :=
-  Submodule.mapQ _ _ (filt J n).subtype le_rfl
+  Submodule.mapQ (filtSub J n) (filt J (n + 1)) (filt J n).subtype
+    (fun b hb => hb)
+
+theorem grIncl_mkQ (n : ℕ) (b : filt J n) :
+    grIncl J n ((filtSub J n).mkQ b) = (filt J (n + 1)).mkQ (b : A) := rfl
 
 theorem grIncl_injective (n : ℕ) : Function.Injective (grIncl J n) := by
   rw [← LinearMap.ker_eq_bot, eq_bot_iff]
   intro q hq
-  induction q using Submodule.Quotient.induction_on with
-  | H b =>
-    rw [LinearMap.mem_ker, grIncl, Submodule.mapQ_apply, Submodule.Quotient.mk_eq_zero] at hq
-    rw [Submodule.mem_bot, Submodule.Quotient.mk_eq_zero]
-    exact hq
+  obtain ⟨b, rfl⟩ := Submodule.mkQ_surjective (filtSub J n) q
+  rw [LinearMap.mem_ker, grIncl_mkQ, Submodule.mkQ_apply,
+    Submodule.Quotient.mk_eq_zero] at hq
+  rw [Submodule.mem_bot, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+  change (b : A) ∈ filt J (n + 1)
+  exact hq
 
 theorem grIncl_exact (n : ℕ) :
     Function.Exact (grIncl J n) (Submodule.factor (filt_succ_le J n)) := by
   intro y
-  induction y using Submodule.Quotient.induction_on with
-  | H a =>
-    rw [Submodule.factor_mk, Submodule.Quotient.mk_eq_zero]
-    constructor
-    · intro ha
-      exact ⟨Submodule.Quotient.mk ⟨a, ha⟩, rfl⟩
-    · rintro ⟨q, hq⟩
-      induction q using Submodule.Quotient.induction_on with
-      | H b =>
-        rw [grIncl, Submodule.mapQ_apply, Submodule.subtype_apply, Submodule.Quotient.eq] at hq
-        have h1 : (b : A) - a ∈ filt J n := filt_succ_le J n hq
-        have h2 : a = (b : A) - ((b : A) - a) := by ring
-        rw [h2]
-        exact Submodule.sub_mem _ b.2 h1
+  obtain ⟨a, rfl⟩ := Submodule.mkQ_surjective (filt J (n + 1)) y
+  rw [Submodule.factor_mk, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+  constructor
+  · intro ha
+    exact ⟨(filtSub J n).mkQ ⟨a, ha⟩, rfl⟩
+  · rintro ⟨q, hq⟩
+    obtain ⟨b, rfl⟩ := Submodule.mkQ_surjective (filtSub J n) q
+    simp only [grIncl_mkQ, Submodule.mkQ_apply, Submodule.Quotient.eq] at hq
+    have h1 : (b : A) - a ∈ filt J n := filt_succ_le J n hq
+    have h2 : a = (b : A) - ((b : A) - a) := by ring
+    rw [h2]
+    exact Submodule.sub_mem _ b.2 h1
 
 theorem length_filt_ne_top (n : ℕ) : Module.length A (A ⧸ filt J n) ≠ ⊤ :=
   ne_top_of_le_ne_top (length_quot_pow_ne_top n)
@@ -191,8 +197,12 @@ theorem gnoeth_grFam : GNoeth (grVars J x hx) := by
     exact b.2
   have hFT : ∀ n, filt J (n + 1) ≤ T n := fun n a ha => by
     refine ⟨⟨a, filt_succ_le J n ha⟩, ?_, rfl⟩
-    show Submodule.Quotient.mk _ ∈ S n
-    rw [(Submodule.Quotient.mk_eq_zero _).mpr ha]
+    change (filtSub J n).mkQ (⟨a, filt_succ_le J n ha⟩ : filt J n) ∈ S n
+    have hz : (filtSub J n).mkQ (⟨a, filt_succ_le J n ha⟩ : filt J n) = 0 := by
+      rw [Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+      change a ∈ filt J (n + 1)
+      exact ha
+    rw [hz]
     exact (S n).zero_mem
   have hTx : ∀ n i, ∀ t ∈ T n, x i * t ∈ T (n + 1) := by
     rintro n i _ ⟨b, hb, rfl⟩
@@ -213,9 +223,11 @@ theorem gnoeth_grFam : GNoeth (grVars J x hx) := by
     rintro _ ⟨t, ht, rfl⟩
     obtain ⟨j, hj, c, hc, hjc⟩ := Submodule.mem_sup.mp (hTF n ht)
     show J.mkQ t ∈ maximalIdeal A ^ n • (⊤ : Submodule A (A ⧸ J))
+    have hz : J.mkQ j = 0 := by
+      rw [Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+      exact hj
     have : J.mkQ t = c • J.mkQ 1 := by
-      rw [← map_smul, smul_eq_mul, mul_one, ← hjc, map_add,
-        (Submodule.Quotient.mk_eq_zero J).mpr hj, zero_add]
+      rw [← map_smul, smul_eq_mul, mul_one, ← hjc, map_add, hz, zero_add]
     rw [this]
     exact Submodule.smul_mem_smul hc Submodule.mem_top
   obtain ⟨n₀, hn₀⟩ :=
@@ -228,8 +240,9 @@ theorem gnoeth_grFam : GNoeth (grVars J x hx) := by
   have hWx : ∀ i, ∀ t ∈ T n, x i * t ∈ W := by
     rintro i _ ⟨b, hb, rfl⟩
     refine ⟨mulFilt J (hx i) n b, ?_, rfl⟩
-    show Submodule.Quotient.mk _ ∈ _
-    exact Submodule.mem_iSup_of_mem i ⟨Submodule.Quotient.mk b, hb, rfl⟩
+    change (filtSub J (n + 1)).mkQ (mulFilt J (hx i) n b) ∈
+      ⨆ i, (S n).map (grVars J x hx i n)
+    exact Submodule.mem_iSup_of_mem i ⟨(filtSub J n).mkQ b, hb, rfl⟩
   have hmW : maximalIdeal A • T n ≤ W := by
     rw [Submodule.smul_le]
     intro a ha t ht
@@ -237,8 +250,15 @@ theorem gnoeth_grFam : GNoeth (grVars J x hx) := by
   have hJW : J ≤ W := fun a ha => by
     have hF : a ∈ filt J (n + 1 + 1) := Submodule.mem_sup_left ha
     refine ⟨⟨a, filt_succ_le J _ hF⟩, ?_, rfl⟩
-    show Submodule.Quotient.mk _ ∈ _
-    rw [(Submodule.Quotient.mk_eq_zero _).mpr hF]
+    change (filtSub J (n + 1)).mkQ
+      (⟨a, filt_succ_le J (n + 1) hF⟩ : filt J (n + 1)) ∈
+        ⨆ i, (S n).map (grVars J x hx i n)
+    have hz : (filtSub J (n + 1)).mkQ
+        (⟨a, filt_succ_le J (n + 1) hF⟩ : filt J (n + 1)) = 0 := by
+      rw [Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+      change a ∈ filt J (n + 1 + 1)
+      exact hF
+    rw [hz]
     exact Submodule.zero_mem _
   intro q hq
   induction q using Submodule.Quotient.induction_on with

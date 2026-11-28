@@ -342,8 +342,7 @@ theorem liftPolar_mixed (ell a b : Fin 54) : liftPolar ell (xFrameIndex a) (yFra
       strassenSquareInt.u s e.1 * ((xDirection a).v s e.2.1 + (yDirection b).v s e.2.1) *
         ((xDirection a).w s e.2.2 + (yDirection b).w s e.2.2) - _ - _ = _
     ring
-  rw [he, ← CharThree.polarizedEntry_map]
-  rfl
+  rw [he, ← CharThree.polarizedEntry_map] <;> rfl
 
 /-- No nonmixed or diagonal terms remain in the actual lifted quadratic. -/
 theorem fullFrameQuadric_mixed (ell : Fin 54) : fullFrameQuadric ell =

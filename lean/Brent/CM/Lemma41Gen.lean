@@ -171,7 +171,8 @@ theorem hilbR_zero_le {N : ℕ} (g : Fin N → A) (hg : Ideal.span (Set.range g)
 
 /-- Two quotients of the same shape have the same length. -/
 theorem lenZ_sub_congr {I I' K K' : Ideal A} (h1 : I = I') (h2 : K = K') :
-    lenZ (A := A) (I ⧸ K.comap I.subtype) = lenZ (A := A) (I' ⧸ K'.comap I'.subtype) := by
+    lenZ (A := A) (I ⧸ Submodule.comap I.subtype K) =
+      lenZ (A := A) (I' ⧸ Submodule.comap I'.subtype K') := by
   subst h1
   subst h2
   rfl

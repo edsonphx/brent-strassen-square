@@ -29,6 +29,20 @@ ENV = dict(os.environ)
 ENV.setdefault("LEAN_NUM_THREADS", "1")
 LOG = None
 
+# During proof development, discover abstract elaboration errors before
+# traversing the catalogue in filename order. Dependencies are always visited
+# first. This changes only scheduling, not the set of checked modules.
+PROOF_PRIORITY = (
+    "Brent.CM.HilbertSamuelPoly",
+    "Brent.CM.GradedPolynomial",
+    "Brent.CM.QuadraticHeight",
+    "Brent.LeftKernelLift",
+    "Brent.Formal.OrbitClosure",
+    "Brent.Formal.NormalQuotient",
+    "Brent.Theorem11",
+    "Brent.Catalogue.ExactAnchors",
+)
+
 
 def report(message):
     print(message, flush=True)
@@ -156,7 +170,7 @@ def imports(path):
             yield from match[1].split("--", 1)[0].split()
 
 
-def ordered_modules(modules, selected):
+def ordered_modules(modules, selected, priority=()):
     # Topological order avoids repeated recursive builds and puts Audit last.
     seen, visiting, result = set(), set(), []
 
@@ -179,6 +193,10 @@ def ordered_modules(modules, selected):
         if m in selected:
             result.append(m)
 
+    for m in priority:
+        if m not in selected or m == "Audit":
+            raise ValueError(f"Invalid priority module: {m}")
+        visit(m)
     for m in sorted(selected - {"Audit"}):
         visit(m)
     if "Audit" in selected:
@@ -194,6 +212,10 @@ def main():
     parser.add_argument("--list", action="store_true", help="list inventory without building")
     parser.add_argument("--build-only", action="store_true", help="omit independent kernel replay, not the axiom audit")
     parser.add_argument("--cache", action="store_true", help="fetch prebuilt Mathlib dependencies")
+    parser.add_argument("--prioritize-proofs", action="store_true",
+                        help="build high-risk mathematical targets and their dependencies first")
+    parser.add_argument("--keep-going", action="store_true",
+                        help="collect independent build failures; skip blocked descendants and never report PASS on failure")
     parser.add_argument("--log", type=Path, help="also write a verification transcript to this file")
     args = parser.parse_args()
     if args.log is not None:
@@ -202,12 +224,14 @@ def main():
         for m in sorted(inventory()):
             report(m)
         return
+    if sys.version_info < (3, 10):
+        raise ValueError("Python 3.10 or newer is required (including the selected virtual environment)")
     if shutil.which("lake") is None:
         raise ValueError("lake not found on PATH; install Elan and the pinned Lean toolchain")
     run("lake", "--version")
     prepare_catalogue(args.npz)
     modules = inventory()
-    ordered = ordered_modules(modules, set(modules))
+    ordered = ordered_modules(modules, set(modules), PROOF_PRIORITY if args.prioritize_proofs else ())
     if set(ordered) != set(modules) or len(ordered) != len(modules) or ordered[-1] != "Audit":
         raise ValueError("Incomplete build plan or Audit is not last")
     if args.cache:
@@ -218,16 +242,33 @@ def main():
         if not mathlib:
             raise ValueError("No Mathlib imports found")
         run("lake", "exe", "cache", "get", *mathlib)
+    failed, blocked = set(), set()
     for i, m in enumerate(ordered, 1):
         report(f"BUILD [{i}/{len(ordered)}] {m}")
+        unavailable = set(imports(ROOT / modules[m])) & (failed | blocked)
         if m == "Audit":
-            # Audit is a standalone source, not a member of the lightweight Brent library.
-            # Elaborate its commands on every invocation and retain an object for replay.
-            target = ROOT / ".lake/build/lib/lean/Audit.olean"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            run("lake", "env", "lean", "-o", target, "Audit.lean")
-        else:
-            run("lake", "build", "+" + m)
+            # An audit is not a successful full-build audit if any module failed.
+            unavailable |= failed | blocked
+        if unavailable:
+            blocked.add(m)
+            report(f"BLOCKED {m}: " + ", ".join(sorted(unavailable)))
+            continue
+        try:
+            if m == "Audit":
+                # Audit is a standalone source, not a member of the lightweight Brent library.
+                target = ROOT / ".lake/build/lib/lean/Audit.olean"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                run("lake", "env", "lean", "-o", target, "Audit.lean")
+            else:
+                run("lake", "build", "+" + m)
+        except subprocess.CalledProcessError as exc:
+            if not args.keep_going:
+                raise
+            failed.add(m)
+            report(f"FAILED {m}: exit {exc.returncode}")
+    if failed or blocked:
+        raise ValueError(f"{len(failed)} failed, {len(blocked)} blocked; "
+                         "failed modules: " + ", ".join(sorted(failed)))
     if not args.build_only:
         for i, m in enumerate(ordered, 1):
             report(f"REPLAY [{i}/{len(ordered)}] {m}")

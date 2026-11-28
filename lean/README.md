@@ -106,7 +106,10 @@ Useful options:
 ```bash
 python3 lean/tools/verify_all.py --list       # inspect the complete inventory
 python3 lean/tools/verify_all.py --build-only # build + axiom audit; skip independent replay
+python3 lean/tools/verify_all.py --prioritize-proofs --keep-going --cache # development: collect independent failures
 ```
+
+The development flags change only build order and failure handling. `--keep-going` never reports success or runs the final audit/replay when a build has failed; blocked modules are identified in the log. All compilation is still delegated to Lake, preserving its dependency checks and incremental cache.
 
 For an optional persistent log without shell-specific pipelines, use
 `python3 lean/tools/verify_all.py --cache --log lean-build.log`.

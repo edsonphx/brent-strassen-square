@@ -292,8 +292,7 @@ theorem finiteType_dim_trdeg (B : Type) [CommRing B] [IsDomain B] [Algebra k B]
       · rw [Ideal.height_eq_height_add_of_liesOver_of_hasGoingDown
           (m.under (MvPolynomial (Fin n) k)) m, h1]
         exact le_self_add
-    rw [← Brent.Equidim.height_eq_ringKrullDim_of_isMaximal' (k := k) m, h2]
-    rfl
+    rw [← Brent.Equidim.height_eq_ringKrullDim_of_isMaximal' (k := k) m, h2] <;> rfl
   · haveI : Algebra.IsAlgebraic (MvPolynomial (Fin n) k) B :=
       ⟨fun b => (Algebra.IsIntegral.isIntegral b).isAlgebraic⟩
     have h := (IsTranscendenceBasis.mvPolynomial (Fin n) k).algebraMap_comp
@@ -424,8 +423,7 @@ theorem gaugeParameter_map {S : Type} [CommRing S] [Algebra k S]
   · funext s i
     apply Units.ext
     simp only [Units.val_map, IsUnit.unit_spec, MonoidHom.coe_coe]
-    rw [gaugeEval_algebraMap, gaugeScale, aeval_gaugeEntry k p h]
-    rfl
+    rw [gaugeEval_algebraMap, gaugeScale, aeval_gaugeEntry k p h] <;> rfl
 
 theorem gaugeEval_gaugePsi {S : Type} [CommRing S] [Algebra k S]
     (p : FamilyParameters S) (h : ∀ g, (p.global g).val (1,1) (1,1) = 1)
@@ -434,8 +432,7 @@ theorem gaugeEval_gaugePsi {S : Type} [CommRing S] [Algebra k S]
   have hc : (orbitValue p).coordinates = fun x => gaugeEval k p h
       ((orbitValue (gaugeParameter k)).coordinates x) := by
     funext x
-    rw [← LowerBound.coordinates_map, orbitValue_map, gaugeParameter_map]
-    rfl
+    rw [← LowerBound.coordinates_map, orbitValue_map, gaugeParameter_map] <;> rfl
   rw [hc, gaugePsi]
   induction f using MvPolynomial.induction_on with
   | C c =>
@@ -549,8 +546,7 @@ theorem point_mem_orbitClosure : pointP k ∈ orbitClosure k := by
   apply subset_closure
   refine ⟨FamilyParameters.one k, ?_⟩
   rw [← value_of_blockTrivial false (p := FamilyParameters.one k) (fun _ _ => rfl),
-    FamilyParameters.value_one]
-  rfl
+    FamilyParameters.value_one] <;> rfl
 
 end Dimension
 end Brent.Formal.OrbitClosure

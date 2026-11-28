@@ -6,7 +6,7 @@ import Brent.Generated.RankChecks
 /-! The arbitrary left kernel, using the actual integer elimination trace.
 No field-rank argument is used to invert a matrix over the localized integers:
 the pivot submatrix is triangular with diagonal ±1 over every coefficient ring. -/
-open scoped BigOperators
+open scoped BigOperators Matrix
 namespace Brent.LeftKernelLift
 
 open Brent.JacobianTrace Brent.Z3 Brent.CM.LiftInstance

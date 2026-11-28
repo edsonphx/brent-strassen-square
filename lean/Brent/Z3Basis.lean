@@ -32,7 +32,7 @@ kernel (dimension 251, `square_jacobian_nullity`). Inverting that minor puts the
 `R₀`.
 -/
 
-open scoped BigOperators
+open scoped BigOperators Matrix
 
 namespace Brent.Z3
 
