@@ -40,8 +40,10 @@ theorem qPrefix_primeHeight_ge (n : ℕ) (hn : n ≤ 54) (p : Ideal QPoly)
       _ ≤ p.primeHeight := Ideal.primeHeight_add_one_le_of_lt hlt
 
 theorem qPrefix_full : qPrefix 54 = Ideal.span (Set.range q) := by
-  congr 1
-  ext f
+  unfold qPrefix
+  apply congrArg (Ideal.span : Set QPoly → Ideal QPoly)
+  apply Set.ext
+  intro f
   constructor
   · rintro ⟨j, rfl⟩
     exact ⟨j.val, rfl⟩
@@ -70,6 +72,7 @@ theorem quadraticIdeal_height_eq_54 : (Ideal.span (Set.range q)).height = 54 := 
           Ideal.height_mono qIdeal_le_xIdeal
       _ = 54 := by
         rw [Ideal.height_eq_primeHeight, primeHeight_varIdeal_range _ Sum.inl_injective]
+        norm_num
   · rw [← qPrefix_full]
     unfold Ideal.height
     refine le_iInf₂ fun J hJ => ?_

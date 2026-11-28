@@ -14,7 +14,7 @@ attribute [local instance] Classical.propDecidable Classical.decEq
 variable {σ k : Type} [Fintype σ] [Field k]
 local notation "A" => MvPowerSeries σ k
 local notation "P" => MvPolynomial σ k
-local notation "𝔪" => maximalIdeal A
+local notation "𝔪" => (IsLocalRing.maximalIdeal A)
 
 theorem maxIdeal_eq : 𝔪 = Brent.Formal.mX σ k := by
   refine le_antisymm (Brent.Formal.maximalIdeal_le_span_X (σ := σ) (k := k)) ?_
@@ -90,17 +90,19 @@ theorem H_mul {i j : ℕ} {x y : A} (hx : x ∈ 𝔪 ^ i) (hy : y ∈ 𝔪 ^ j) 
     MvPolynomial.homogeneousComponent_of_mem ((H_homogeneous i x).mul (H_homogeneous j y)),
     if_pos rfl]
 
-variable (f : ℕ → A) (d : ℕ → ℕ)
-
+set_option maxHeartbeats 4000000 in
 /-- A homogeneous component of the actual associated graded ring. -/
-noncomputable def toPolyPiece (n : ℕ) : Piece (source f d 0) n →+ P where
-  toFun := Quotient.lift (fun a : 𝔪 ^ n => H n a.val) (by
+noncomputable def toPolyPiece (f : ℕ → A) (d : ℕ → ℕ) (n : ℕ) : Piece (source f d 0) n →+ P where
+  toFun := by
+    change ((source f d 0).term n ⧸ relation (source f d 0) n) → P
+    refine Quotient.lift (fun a : (source f d 0).term n => H n a.val) ?_
     intro a b hab
-    have h : a.val-b.val ∈ 𝔪 ^ (n+1) :=
+    have h : a - b ∈ relation (source f d 0) n :=
       (Submodule.quotientRel_def (relation (source f d 0) n)).mp hab
+    change a.val - b.val ∈ 𝔪 ^ (n+1) at h
     have hz := H_zero_of_mem h
     rw [map_sub, sub_eq_zero] at hz
-    exact hz)
+    exact hz
   map_zero' := by change H n 0 = 0; exact map_zero _
   map_add' := by
     intro a b
@@ -111,10 +113,10 @@ noncomputable def toPolyPiece (n : ℕ) : Piece (source f d 0) n →+ P where
         change H n (a.val+b.val) = H n a.val + H n b.val
         exact map_add _ _ _
 
-@[simp] theorem toPolyPiece_mk (n : ℕ) (a : 𝔪 ^ n) :
+@[simp] theorem toPolyPiece_mk (f : ℕ → A) (d : ℕ → ℕ) (n : ℕ) (a : (𝔪 ^ n : Ideal A)) :
     toPolyPiece f d n (mk (source f d 0) n a) = H n a.val := rfl
 
-theorem toPolyPiece_injective (n : ℕ) : Function.Injective (toPolyPiece f d n) := by
+theorem toPolyPiece_injective (f : ℕ → A) (d : ℕ → ℕ) (n : ℕ) : Function.Injective (toPolyPiece f d n) := by
   intro a b hab
   induction a using piece_induction (source f d 0) with
   | h a =>
@@ -124,16 +126,25 @@ theorem toPolyPiece_injective (n : ℕ) : Function.Injective (toPolyPiece f d n)
       have hx : a.val - b.val ∈ 𝔪 ^ n := Ideal.sub_mem _ a.property b.property
       have hh := sub_H_mem hx
       rw [map_sub, hab, sub_self, MvPolynomial.coe_zero, sub_zero] at hh
-      exact (Submodule.Quotient.eq _).mpr hh
+      change (Submodule.Quotient.mk (p := relation (source f d 0) n) a :
+        (source f d 0).term n ⧸ relation (source f d 0) n) = Submodule.Quotient.mk b
+      rw [Submodule.Quotient.eq]
+      exact hh
 
-theorem toPolyPiece_homogeneous (n : ℕ) (a : Piece (source f d 0) n) :
+theorem toPolyPiece_homogeneous (f : ℕ → A) (d : ℕ → ℕ) (n : ℕ) (a : Piece (source f d 0) n) :
     (toPolyPiece f d n a).IsHomogeneous n := by
   induction a using piece_induction (source f d 0) with
-  | h a => exact H_homogeneous n a.val
+  | h a =>
+    rw [toPolyPiece_mk]
+    exact H_homogeneous n a.val
 
-noncomputable def toPoly : GrBase f d →+* P :=
-  DirectSum.toSemiring (toPolyPiece f d)
+set_option maxHeartbeats 4000000 in
+noncomputable def toPoly (f : ℕ → A) (d : ℕ → ℕ) : GrBase f d →+* P :=
+  DirectSum.toSemiring («A» := Piece (source f d 0)) (toPolyPiece f d)
     (by
+      change toPolyPiece f d 0 (constant (source f d 0) 1) = 1
+      unfold constant
+      rw [toPolyPiece_mk]
       change H 0 (1 : A) = 1
       rw [← MvPolynomial.coe_one, H_coe]
       simp)
@@ -145,14 +156,15 @@ noncomputable def toPoly : GrBase f d →+* P :=
         | h b =>
           change toPolyPiece f d (i+j) (product (source f d 0) i j
             (mk (source f d 0) i a) (mk (source f d 0) j b)) = _
-          rw [product_mk, toPolyPiece_mk, toPolyPiece_mk, toPolyPiece_mk]
+          simp only [product_mk, toPolyPiece_mk]
           exact H_mul a.property b.property)
 
-@[simp] theorem toPoly_of (n : ℕ) (a : Piece (source f d 0) n) :
-    toPoly f d (DirectSum.of _ n a) = toPolyPiece f d n a :=
-  DirectSum.toSemiring_of _ _ _ n a
+@[simp] theorem toPoly_of (f : ℕ → A) (d : ℕ → ℕ) (n : ℕ) (a : Piece (source f d 0) n) :
+    toPoly f d (DirectSum.of (Piece (source f d 0)) n a) = toPolyPiece f d n a := by
+  unfold toPoly
+  rw [DirectSum.toSemiring_of] <;> rfl
 
-theorem homogeneousComponent_toPoly (n : ℕ) (a : GrBase f d) :
+theorem homogeneousComponent_toPoly (f : ℕ → A) (d : ℕ → ℕ) (n : ℕ) (a : GrBase f d) :
     MvPolynomial.homogeneousComponent n (toPoly f d a) = toPolyPiece f d n (a n) := by
   induction a using DirectSum.induction_on with
   | zero => simp
@@ -163,18 +175,19 @@ theorem homogeneousComponent_toPoly (n : ℕ) (a : GrBase f d) :
     · rw [if_neg h, DirectSum.of_eq_of_ne _ _ _ h, map_zero]
   | add x y hx hy => simp only [map_add, DirectSum.add_apply, hx, hy]
 
-theorem toPoly_injective : Function.Injective (toPoly f d) := by
+theorem toPoly_injective (f : ℕ → A) (d : ℕ → ℕ) : Function.Injective (toPoly f d) := by
   intro a b h
-  apply DirectSum.ext
+  apply DirectSum.ext (Piece (source f d 0))
   intro n
   apply toPolyPiece_injective f d n
   rw [← homogeneousComponent_toPoly, ← homogeneousComponent_toPoly, h]
 
-theorem toPoly_surjective : Function.Surjective (toPoly f d) := by
+set_option maxHeartbeats 4000000 in
+theorem toPoly_surjective (f : ℕ → A) (d : ℕ → ℕ) : Function.Surjective (toPoly f d) := by
   intro p
   classical
   let h (n : ℕ) : P := MvPolynomial.homogeneousComponent n p
-  let x (n : ℕ) : GrBase f d := DirectSum.of _ n (mk (source f d 0) n
+  let x (n : ℕ) : GrBase f d := DirectSum.of (Piece (source f d 0)) n (mk (source f d 0) n
     ⟨(h n : A), homogeneous_mem (MvPolynomial.homogeneousComponent_isHomogeneous n p)⟩)
   refine ⟨∑ n ∈ Finset.range (p.totalDegree+1), x n, ?_⟩
   rw [map_sum]
@@ -189,19 +202,21 @@ theorem toPoly_surjective : Function.Surjective (toPoly f d) := by
 
 /-- The polynomial ring is isomorphic to the associated graded ring by
 sending each homogeneous series class to its actual lowest-degree polynomial. -/
-noncomputable def basePolynomialEquiv : GrBase f d ≃+* P :=
+noncomputable def basePolynomialEquiv (f : ℕ → A) (d : ℕ → ℕ) : GrBase f d ≃+* P :=
   RingEquiv.ofBijective (toPoly f d) ⟨toPoly_injective f d, toPoly_surjective f d⟩
 
-variable (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+@[simp] theorem basePolynomialEquiv_initial
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i) (i : ℕ) :
+    basePolynomialEquiv f d (initialGenerator f d hf i) = H (d i) (f i) := by
+  change toPoly f d (DirectSum.of (Piece (source f d 0)) (d i)
+    (mk (source f d 0) (d i) ⟨f i, hf i⟩)) = _
+  simp only [toPoly_of, toPolyPiece_mk]
 
-@[simp] theorem basePolynomialEquiv_initial (i : ℕ) :
-    basePolynomialEquiv f d (initialGenerator f d hf i) = H (d i) (f i) :=
-  toPoly_of f d _ _
-
-noncomputable def polynomialInitialIdeal (s : ℕ) : Ideal P :=
+noncomputable def polynomialInitialIdeal (f : ℕ → A) (d : ℕ → ℕ) (s : ℕ) : Ideal P :=
   Ideal.span (Set.range fun i : Fin s => H (d i) (f i))
 
-theorem map_initialIdeal (s : ℕ) :
+theorem map_initialIdeal
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i) (s : ℕ) :
     (initialIdeal f d hf s).map (basePolynomialEquiv f d).toRingHom = polynomialInitialIdeal f d s := by
   rw [initialIdeal, Ideal.map_span, polynomialInitialIdeal]
   congr 1
@@ -212,28 +227,40 @@ theorem map_initialIdeal (s : ℕ) :
   · rintro ⟨i,rfl⟩
     exact ⟨_, ⟨i,rfl⟩, basePolynomialEquiv_initial f d hf i⟩
 
+set_option maxHeartbeats 4000000 in
 /-- Translate a relation in the homogeneous presentation into membership in
 its actual polynomial ideal, and conversely. -/
-theorem H_mem_iff_relI (s n : ℕ) (a : 𝔪 ^ n) :
+theorem H_mem_iff_relI
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i) (s n : ℕ) (a : (𝔪 ^ n : Ideal A)) :
     H n a.val ∈ polynomialInitialIdeal f d s ↔ a.val ∈ relI f d s n := by
-  let x : GrBase f d := DirectSum.of _ n (mk (source f d 0) n a)
+  let x : GrBase f d := DirectSum.of (Piece (source f d 0)) n (mk (source f d 0) n a)
   let e := basePolynomialEquiv f d
-  have hx : e x = H n a.val := toPoly_of f d _ _
+  have hx : e x = H n a.val := by
+    change toPoly f d (DirectSum.of (Piece (source f d 0)) n (mk (source f d 0) n a)) = _
+    simp only [toPoly_of, toPolyPiece_mk]
   rw [← hx, ← map_initialIdeal f d hf s]
   constructor
   · intro h
     obtain ⟨y,hy,hyx⟩ := (Ideal.mem_map_iff_of_surjective e.toRingHom e.surjective).mp h
     have he : y = x := e.injective hyx
-    rw [he, ← projection_ker f d hf s, RingHom.mem_ker, x, projection_of, projectionPiece_mk] at hy
+    rw [he, ← projection_ker f d hf s, RingHom.mem_ker] at hy
+    change projection f d s (DirectSum.of (Piece (source f d 0)) n
+      (mk (source f d 0) n a)) = 0 at hy
+    rw [projection_of, projectionPiece_mk] at hy
     have hz := congrArg (fun a : GrSource f d s => a n) hy
     have hz' : mk (source f d s) n a = 0 := by simpa using hz
-    exact Submodule.Quotient.mk_eq_zero.mp hz'
+    change (Submodule.Quotient.mk (p := relation (source f d s) n) a :
+      (source f d s).term n ⧸ relation (source f d s) n) = 0 at hz'
+    rw [Submodule.Quotient.mk_eq_zero] at hz'
+    exact hz'
   · intro h
     exact Ideal.mem_map_of_mem e.toRingHom (relI_mem_initialIdeal f d hf s n a h)
 
+set_option maxHeartbeats 4000000 in
 /-- The actual polynomial non-zero-divisor hypotheses imply the filtered
 initial-regularity hypotheses. Only earlier steps are used at each stage. -/
 theorem initialRegular_of_polynomial
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
     (hreg : ∀ i (p : P), H (d i) (f i) * p ∈ polynomialInitialIdeal f d i →
       p ∈ polynomialInitialIdeal f d i) :
     ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i) := by
@@ -243,7 +270,8 @@ theorem initialRegular_of_polynomial
     intro n a ha hfa
     obtain ⟨u,hu,j,hj,rfl⟩ := Submodule.mem_sup.mp ha
     have hprod : u * f i ∈ 𝔪 ^ (n+d i+1) ⊔ firstIdeal f i := by
-      have hh := Ideal.sub_mem _ hfa (Ideal.mem_sup_right (Ideal.mul_mem_right _ _ hj))
+      have hjf : j * f i ∈ firstIdeal f i := Ideal.mul_mem_right (f i) _ hj
+      have hh := Ideal.sub_mem _ hfa (Ideal.mem_sup_right hjf)
       simpa only [add_mul, add_sub_cancel_right] using hh
     obtain ⟨v,hv,w,hw,he⟩ := Submodule.mem_sup.mp hprod
     have huv : u * f i ∈ 𝔪 ^ (n+d i) := by
@@ -274,6 +302,7 @@ of the given series, is isomorphic as a ring to the associated graded of
 A/(f_0,...,f_(s-1)). The regularity condition is the same one used by the
 existing degreewise lemma, not an assumption of the conclusion. -/
 noncomputable def lemma41_polynomialQuotientEquiv
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
     (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) :
     (P ⧸ polynomialInitialIdeal f d s) ≃+*
       (⨁ n, Piece (target (firstIdeal f s)) n) :=
@@ -286,15 +315,18 @@ noncomputable def lemma41_polynomialQuotientEquiv
 /-- Lemma 4.1 with the ordinary polynomial initial-form non-zero-divisor
 hypothesis, rather than a separate assumed filtered regularity property. -/
 noncomputable def lemma41_polynomialQuotientEquiv_of_regular
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
     (hreg : ∀ i (p : P), H (d i) (f i) * p ∈ polynomialInitialIdeal f d i →
       p ∈ polynomialInitialIdeal f d i) (s : ℕ) :
     (P ⧸ polynomialInitialIdeal f d s) ≃+*
       (⨁ n, Piece (target (firstIdeal f s)) n) :=
   lemma41_polynomialQuotientEquiv f d hf (initialRegular_of_polynomial f d hf hreg) s
 
+set_option maxHeartbeats 4000000 in
 /-- A finite sequence suffices: pad by units in degree zero, without imposing
 regularity on any additional input series. The finite prefix ideals are unchanged. -/
-noncomputable def lemma41_finite_polynomialQuotientEquiv (s : ℕ)
+noncomputable def lemma41_finite_polynomialQuotientEquiv
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i) (s : ℕ)
     (hreg : ∀ i < s, ∀ p : P, H (d i) (f i) * p ∈ polynomialInitialIdeal f d i →
       p ∈ polynomialInitialIdeal f d i) :
     (P ⧸ polynomialInitialIdeal f d s) ≃+*

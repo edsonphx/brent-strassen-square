@@ -8,7 +8,7 @@ The actual orbit comorphism is obtained by turning off all block parameters
 in the generic family. The proof of density below uses the same localization
 and specialization as the family-closure proof. -/
 
-open scoped BigOperators nonZeroDivisors
+open scoped BigOperators nonZeroDivisors Matrix
 open MvPolynomial
 
 namespace Brent.Formal.OrbitClosure
@@ -159,22 +159,22 @@ theorem centralNormalize_value {S : Type} [Field S] (p : FamilyParameters S)
   have hu (s : SquareSummand) (a b : SquareVertex) :
       (orbitValue q).u s (a,b) = (orbitValue p).u s (a,b) := by
     change (q.scale s 0).val *
-      ((q.global 0).val.transpose * (fun i j => d.u s (i,j)) *
+      ((q.global 0).val.transpose * (Matrix.of fun i j => d.u s (i,j)) *
         (q.global 1).inv.transpose) a b =
       (p.scale s 0).val *
-      ((p.global 0).val.transpose * (fun i j => d.u s (i,j)) *
+      ((p.global 0).val.transpose * (Matrix.of fun i j => d.u s (i,j)) *
         (p.global 1).inv.transpose) a b
-    simp only [q, centralNormalize, scaledMatrix, if_pos rfl, inv_inv,
+    simp only [q, centralNormalize, scaledMatrix, if_pos rfl, if_true, inv_inv,
       Matrix.transpose_smul, scaled_product, Matrix.smul_apply, smul_eq_mul,
       Units.val_mul, Units.val_inv_eq_inv_val]
     field_simp [Units.ne_zero] <;> ring
   have hv (s : SquareSummand) (a b : SquareVertex) :
       (orbitValue q).v s (a,b) = (orbitValue p).v s (a,b) := by
     change (q.scale s 1).val *
-      ((q.global 1).val.transpose * (fun i j => d.v s (i,j)) *
+      ((q.global 1).val.transpose * (Matrix.of fun i j => d.v s (i,j)) *
         (q.global 2).inv.transpose) a b =
       (p.scale s 1).val *
-      ((p.global 1).val.transpose * (fun i j => d.v s (i,j)) *
+      ((p.global 1).val.transpose * (Matrix.of fun i j => d.v s (i,j)) *
         (p.global 2).inv.transpose) a b
     simp only [q, centralNormalize, scaledMatrix, show (1 : Fin 2) ≠ 0 by decide,
       if_false, inv_inv, Matrix.transpose_smul, scaled_product, Matrix.smul_apply,
@@ -183,10 +183,10 @@ theorem centralNormalize_value {S : Type} [Field S] (p : FamilyParameters S)
   have hw (s : SquareSummand) (a b : SquareVertex) :
       (orbitValue q).w s (a,b) = (orbitValue p).w s (a,b) := by
     change ↑((q.scale s 0)⁻¹) * ↑((q.scale s 1)⁻¹) *
-      ((q.global 0).inv * (fun i j => d.w s (i,j)) * (q.global 2).val) a b =
+      ((q.global 0).inv * (Matrix.of fun i j => d.w s (i,j)) * (q.global 2).val) a b =
       ↑((p.scale s 0)⁻¹) * ↑((p.scale s 1)⁻¹) *
-      ((p.global 0).inv * (fun i j => d.w s (i,j)) * (p.global 2).val) a b
-    simp only [q, centralNormalize, scaledMatrix, if_pos rfl,
+      ((p.global 0).inv * (Matrix.of fun i j => d.w s (i,j)) * (p.global 2).val) a b
+    simp only [q, centralNormalize, scaledMatrix, if_pos rfl, if_true,
       show (1 : Fin 2) ≠ 0 by decide, if_false, inv_inv, scaled_product,
       Matrix.smul_apply, smul_eq_mul, Units.val_mul, Units.val_inv_eq_inv_val]
     field_simp [Units.ne_zero] <;> ring
@@ -201,12 +201,19 @@ theorem centralNormalize_value {S : Type} [Field S] (p : FamilyParameters S)
       · simpa only [hq, hp] using hv s a b
       · simpa only [hq, hp] using hw s a b
 
-/-- Every unremoved parameter is among the 143 certified rows. -/
+section RowsCover
+
+local instance : Fintype GIdx := by unfold GIdx; infer_instance
+local instance : DecidableEq GIdx := by unfold GIdx; infer_instance
+
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
+/-- Every unremoved parameter is among the 143 certified rows. -/
 theorem rowsA_cover : ∀ w : GIdx,
     (∀ g : Fin 3, w ≠ .inl (g, (1,1), (1,1))) → ∃ i : Fin 143, rowsA i = w := by
   decide +kernel
+
+end RowsCover
 
 /-- Normalize each of the three chosen diagonal entries to one. -/
 theorem centralNormalize_diagonal {S : Type} [Field S] (p : FamilyParameters S)
@@ -240,7 +247,7 @@ theorem orbit_trdeg_lower : (143 : Cardinal) ≤ Algebra.trdeg k (OrbitRing k) :
     rw [hM, Matrix.isUnit_iff_isUnit_det, Matrix.det_transpose, isUnit_iff_ne_zero]
     exact det_minor_ne_zero k)
   let hsub := MvPowerSeries.hasSubst_of_constantCoeff_zero hb0
-  let F := MvPowerSeries.substAlgHom hsub
+  let F := MvPowerSeries.substAlgHom (R := k) hsub
   let inc : MvPolynomial (Fin 143) k →ₐ[k] MvPowerSeries (Fin 143) k :=
     MvPolynomial.coeToMvPowerSeries.algHom k
   have hi : Function.Injective inc := by
@@ -248,11 +255,19 @@ theorem orbit_trdeg_lower : (143 : Cardinal) ≤ Algebra.trdeg k (OrbitRing k) :
     apply MvPolynomial.coe_injective (Fin 143) k
     simpa [inc, MvPolynomial.coeToMvPowerSeries.algHom_apply] using h
   have he : aeval b = F.comp inc := by
-    ext i
-    simp [F, inc, MvPowerSeries.substAlgHom_X]
+    apply MvPolynomial.algHom_ext
+    intro i
+    simp only [aeval_X, AlgHom.comp_apply]
+    have hiX : inc (X i) = MvPowerSeries.X i := by simp [inc]
+    rw [hiX]
+    simp only [F, MvPowerSeries.substAlgHom_apply, MvPowerSeries.subst_X hsub]
   have hind : AlgebraicIndependent k b := by
     rw [algebraicIndependent_iff_injective_aeval, he]
-    exact hbij.1.comp hi
+    have hF : Function.Injective F := by
+      intro a b hab
+      apply hbij.1
+      simpa only [F, MvPowerSeries.substAlgHom_apply] using hab
+    exact hF.comp hi
   let e : OrbitRing k →ₐ[k] MvPowerSeries (Fin 143) k :=
     Ideal.Quotient.liftₐ (orbitIdeal k) (aeval (orbitValue q).coordinates) fun f hf => by
       rw [← evS_orbitPsi, RingHom.mem_ker.mp hf, map_zero]
@@ -264,6 +279,11 @@ theorem orbit_trdeg_lower : (143 : Cardinal) ≤ Algebra.trdeg k (OrbitRing k) :
     simp only [e, Ideal.Quotient.liftₐ_apply, Ideal.Quotient.lift_mk, map_sub,
       aeval_X, aeval_C, b, orbArg, MvPowerSeries.algebraMap_apply]
     rw [value_of_blockTrivial false (fun _ _ => rfl)]
+    change aeval (orbitValue q).coordinates (X (colsA i)) -
+      aeval (orbitValue q).coordinates (C (pt k (colsA i))) = _
+    rw [aeval_X, aeval_C, MvPowerSeries.algebraMap_apply]
+    change (orbitValue q).coordinates (colsA i) - MvPowerSeries.C (pt k (colsA i)) = _
+    rfl
   have hxi : AlgebraicIndependent k x := AlgebraicIndependent.of_comp e (hx.symm ▸ hind)
   simpa using hxi.cardinalMk_le_trdeg
 
@@ -352,7 +372,9 @@ theorem aeval_gaugeD_isUnit {S : Type} [CommRing S] [Algebra k S]
   apply IsUnit.mul
   · apply IsUnit.prod_univ_iff.mpr
     intro g
-    rw [RingHom.map_det, RingHom.mapMatrix_apply, aeval_gaugeMat k p h]
+    rw [AlgHom.map_det]
+    change IsUnit (((gaugeMat k g).map (aeval (fun i => parameterEntry p (rowsA i)))).det)
+    rw [aeval_gaugeMat k p h]
     exact (Matrix.isUnit_iff_isUnit_det _).mp (p.global g).isUnit
   · apply IsUnit.prod_univ_iff.mpr
     intro s
@@ -415,14 +437,17 @@ theorem gaugeParameter_map {S : Type} [CommRing S] [Algebra k S]
   · funext g
     apply Units.ext
     ext a b
-    simp only [Units.val_map, RingHom.mapMatrix_apply, IsUnit.unit_spec, Matrix.map_apply]
+    simp only [Units.coe_map, RingHom.mapMatrix_apply, IsUnit.unit_spec, Matrix.map_apply]
+    change gaugeEval k p h (algebraMap _ (GaugeRing k) (gaugeMat k g a b)) =
+      (p.global g).val a b
     rw [gaugeEval_algebraMap]
     exact aeval_gaugeEntry k p h (.inl (g,a,b))
   · funext s g
     exact map_one _
   · funext s i
     apply Units.ext
-    simp only [Units.val_map, IsUnit.unit_spec, MonoidHom.coe_coe]
+    simp only [Units.coe_map, IsUnit.unit_spec, MonoidHom.coe_coe]
+    change gaugeEval k p h (algebraMap _ (GaugeRing k) (gaugeScale k s i)) = (p.scale s i).val
     rw [gaugeEval_algebraMap, gaugeScale, aeval_gaugeEntry k p h] <;> rfl
 
 theorem gaugeEval_gaugePsi {S : Type} [CommRing S] [Algebra k S]
@@ -482,6 +507,7 @@ theorem ker_gaugePsi : RingHom.ker (gaugePsi k) = orbitIdeal k := by
         funext x
         rw [← LowerBound.coordinates_map, orbitValue_map]
       rw [hc, orbitPsi]
+      clear h hz
       induction f using MvPolynomial.induction_on with
       | C a => rw [aeval_C, aeval_C, ← IsScalarTower.algebraMap_apply] <;> rfl
       | add f g hf hg => simp only [map_add, hf, hg]
@@ -507,7 +533,7 @@ theorem orbit_trdeg_upper : Algebra.trdeg k (OrbitRing k) ≤ (143 : Cardinal) :
     change f ∈ RingHom.ker (gaugePsi k) ↔ f ∈ orbitIdeal k
     rw [ker_gaugePsi]
   haveI : FaithfulSMul (MvPolynomial (Fin 143) k) (GaugeRing k) :=
-    (faithfulSMul_iff_algebraMap_injective _ _).2 (IsLocalization.injective _
+    (faithfulSMul_iff_algebraMap_injective _ _).2 (IsLocalization.injective (M := Submonoid.powers (gaugeD k)) (GaugeRing k)
       (powers_le_nonZeroDivisors_of_noZeroDivisors (gaugeD_ne_zero k)))
   haveI : Algebra.IsAlgebraic (MvPolynomial (Fin 143) k) (GaugeRing k) :=
     IsLocalization.isAlgebraic _ (Submonoid.powers (gaugeD k))
@@ -545,6 +571,7 @@ theorem orbitClosure_localDimension_eq_143 [Infinite k]
 theorem point_mem_orbitClosure : pointP k ∈ orbitClosure k := by
   apply subset_closure
   refine ⟨FamilyParameters.one k, ?_⟩
+  change (orbitValue (FamilyParameters.one k)).coordinates = pointP k
   rw [← value_of_blockTrivial false (p := FamilyParameters.one k) (fun _ _ => rfl),
     FamilyParameters.value_one] <;> rfl
 

@@ -468,9 +468,9 @@ structure Wit where
     write(cat / "Checks.lean", HEADER + imports + f"""
 namespace Brent.Catalogue
 
-/-- All {NPOINTS} points pass `pointOK`. -/
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
+/-- All {NPOINTS} points pass `pointOK`. -/
 theorem all_points : rangeOK 0 {NPOINTS} = true :=
   {expr}
 

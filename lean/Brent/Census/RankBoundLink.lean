@@ -81,6 +81,7 @@ theorem catPoint_not_mem_familyClosure_of_rankBounds (p : Fin 14236) (hp : ¬ Ra
     (left : Bool) : catPoint k p ∉ familyClosure k left :=
   fun h => catPoint_not_mem_saturated p hp (familyClosure_subset_saturated left h)
 
+open Classical in
 /-- **The 87 rank-bound exclusions**, over every field of characteristic three or zero: exactly
 87 catalogue entries fail the rank bounds, and each lies outside the closure of the saturated
 families. -/
@@ -89,6 +90,8 @@ theorem rank_bound_exclusions (hk : CharP k 3 ∨ CharZero k) :
       ∀ p : Fin 14236, ¬ RankBounds k p →
         catPoint k p ∉ closure (saturation (imageA k true) ∪ saturation (imageA k false)) := by
   classical
-  exact ⟨by convert AllFields.card_not_rankBounds k hk, catPoint_not_mem_saturated⟩
+  refine ⟨AllFields.card_not_rankBounds k hk, ?_⟩
+  intro p hp
+  exact catPoint_not_mem_saturated p hp
 
 end Brent.Census

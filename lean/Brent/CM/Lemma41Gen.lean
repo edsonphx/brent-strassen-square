@@ -27,12 +27,11 @@ DRAFT, NOT YET COMPILED.
 namespace Brent.CM
 
 open IsLocalRing
+open scoped Pointwise
 
 universe u
 
 variable {A : Type u} [CommRing A] [IsNoetherianRing A] [IsLocalRing A]
-
-local notation "𝔪" => maximalIdeal A
 
 /-! ### Modules killed by `m` -/
 
@@ -41,40 +40,43 @@ section Killed
 variable {M : Type*} [AddCommGroup M] [Module A M]
 
 /-- `A ⧸ m` has length one. -/
-theorem length_residue : Module.length A (A ⧸ 𝔪) = 1 :=
+theorem length_residue : Module.length A (A ⧸ (IsLocalRing.maximalIdeal A)) = 1 :=
   Module.length_eq_one_iff.mpr
-    (isSimpleModule_iff_quot_maximal.mpr ⟨𝔪, inferInstance, ⟨LinearEquiv.refl _ _⟩⟩)
+    (isSimpleModule_iff_quot_maximal.mpr ⟨(IsLocalRing.maximalIdeal A), inferInstance, ⟨LinearEquiv.refl _ _⟩⟩)
 
 /-- **A module killed by `m` and spanned by a finite family has length at most its size.** -/
 theorem length_le_card {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (hM : ∀ a ∈ 𝔪, ∀ y : M, a • y = 0) (v : ι → M)
+    (hM : ∀ a ∈ (IsLocalRing.maximalIdeal A), ∀ y : M, a • y = 0) (v : ι → M)
     (hv : Submodule.span A (Set.range v) = ⊤) :
     Module.length A M ≤ Fintype.card ι := by
-  let φ : ι → (A ⧸ 𝔪) →ₗ[A] M := fun i =>
-    (𝔪 : Submodule A A).liftQ (LinearMap.toSpanSingleton A M (v i)) fun a ha => by
+  let φ : ι → (A ⧸ (IsLocalRing.maximalIdeal A)) →ₗ[A] M := fun i =>
+    ((IsLocalRing.maximalIdeal A) : Submodule A A).liftQ (LinearMap.toSpanSingleton A M (v i)) fun a ha => by
       rw [LinearMap.mem_ker, LinearMap.toSpanSingleton_apply]
       exact hM a ha (v i)
-  let Φ : (ι → A ⧸ 𝔪) →ₗ[A] M := ∑ i, (φ i).comp (LinearMap.proj i)
+  let Φ : (ι → A ⧸ (IsLocalRing.maximalIdeal A)) →ₗ[A] M := ∑ i, (φ i).comp (LinearMap.proj i)
   have hΦ : Function.Surjective Φ := by
     rw [← LinearMap.range_eq_top, eq_top_iff, ← hv, Submodule.span_le]
     rintro _ ⟨i, rfl⟩
     refine ⟨Pi.single i (Submodule.Quotient.mk (1 : A)), ?_⟩
     show (∑ j, (φ j).comp (LinearMap.proj j)) (Pi.single i (Submodule.Quotient.mk (1 : A))) = v i
     rw [LinearMap.sum_apply, Finset.sum_eq_single i]
-    · simp [φ, Submodule.liftQ_apply, LinearMap.toSpanSingleton_apply]
+    · simp only [LinearMap.comp_apply, LinearMap.proj_apply, Pi.single_eq_same]
+      change ((IsLocalRing.maximalIdeal A) : Submodule A A).liftQ (LinearMap.toSpanSingleton A M (v i)) _
+        (Submodule.Quotient.mk (1 : A)) = v i
+      rw [Submodule.liftQ_apply, LinearMap.toSpanSingleton_apply, one_smul]
     · intro j _ hj
       simp [Pi.single_eq_of_ne hj]
     · intro h
       exact absurd (Finset.mem_univ i) h
-  calc Module.length A M ≤ Module.length A (ι → A ⧸ 𝔪) :=
+  calc Module.length A M ≤ Module.length A (ι → A ⧸ (IsLocalRing.maximalIdeal A)) :=
         Module.length_le_of_surjective Φ hΦ
     _ = Fintype.card ι := by
-        rw [Module.length_pi_of_fintype A (fun _ : ι => A ⧸ 𝔪)]
+        rw [Module.length_pi_of_fintype A (fun _ : ι => A ⧸ (IsLocalRing.maximalIdeal A))]
         simp only [length_residue, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
 
 /-- The same bound for `lenZ`. -/
 theorem lenZ_le_card {M : Type u} [AddCommGroup M] [Module A M] {ι : Type*} [Fintype ι]
-    [DecidableEq ι] (hM : ∀ a ∈ 𝔪, ∀ y : M, a • y = 0) (v : ι → M)
+    [DecidableEq ι] (hM : ∀ a ∈ (IsLocalRing.maximalIdeal A), ∀ y : M, a • y = 0) (v : ι → M)
     (hv : Submodule.span A (Set.range v) = ⊤) :
     lenZ (A := A) M ≤ Fintype.card ι := by
   have h := length_le_card hM v hv
@@ -100,12 +102,14 @@ theorem mono_cons {n : ℕ} (i : Fin N) (σ : Sym (Fin N) n) :
     mono g (i ::ₛ σ) = g i * mono g σ := by
   simp only [mono, Sym.coe_cons, Multiset.map_cons, Multiset.prod_cons]
 
-variable (hg : Ideal.span (Set.range g) = 𝔪)
+variable (hg : Ideal.span (Set.range g) = (IsLocalRing.maximalIdeal A))
 include hg
 
-theorem gen_mem (i : Fin N) : g i ∈ 𝔪 := hg ▸ Ideal.subset_span ⟨i, rfl⟩
+theorem gen_mem (i : Fin N) : g i ∈ (IsLocalRing.maximalIdeal A) := by
+  rw [← hg]
+  exact Ideal.subset_span ⟨i, rfl⟩
 
-theorem mono_mem : ∀ {n : ℕ} (σ : Sym (Fin N) n), mono g σ ∈ 𝔪 ^ n
+theorem mono_mem : ∀ {n : ℕ} (σ : Sym (Fin N) n), mono g σ ∈ (IsLocalRing.maximalIdeal A) ^ n
   | 0, _ => by rw [pow_zero, Ideal.one_eq_top]; exact Submodule.mem_top
   | n + 1, σ => by
     obtain ⟨i, σ', rfl⟩ := Sym.exists_eq_cons_of_succ σ
@@ -114,14 +118,14 @@ theorem mono_mem : ∀ {n : ℕ} (σ : Sym (Fin N) n), mono g σ ∈ 𝔪 ^ n
 
 /-- **`mⁿ` is spanned by the monomials of degree `n`.** -/
 theorem pow_le_span_mono : ∀ n : ℕ,
-    𝔪 ^ n ≤ Ideal.span (Set.range fun σ : Sym (Fin N) n => mono g σ)
+    (IsLocalRing.maximalIdeal A) ^ n ≤ Ideal.span (Set.range fun σ : Sym (Fin N) n => mono g σ)
   | 0 => by
     rw [pow_zero, Ideal.one_eq_top, top_le_iff, Ideal.eq_top_iff_one]
     refine Ideal.subset_span ⟨Sym.nil, ?_⟩
     simp [mono, Sym.coe_nil]
   | n + 1 => by
     rw [pow_succ]
-    calc 𝔪 ^ n * 𝔪 ≤ Ideal.span (Set.range fun σ : Sym (Fin N) n => mono g σ) *
+    calc (IsLocalRing.maximalIdeal A) ^ n * (IsLocalRing.maximalIdeal A) ≤ Ideal.span (Set.range fun σ : Sym (Fin N) n => mono g σ) *
           Ideal.span (Set.range g) := Ideal.mul_mono (pow_le_span_mono n) hg.ge
       _ = Ideal.span ((Set.range fun σ : Sym (Fin N) n => mono g σ) * Set.range g) :=
           Ideal.span_mul_span' _ _
@@ -129,7 +133,8 @@ theorem pow_le_span_mono : ∀ n : ℕ,
           rw [Ideal.span_le]
           rintro _ ⟨_, ⟨σ, rfl⟩, _, ⟨i, rfl⟩, rfl⟩
           refine Ideal.subset_span ⟨i ::ₛ σ, ?_⟩
-          rw [mono_cons, mul_comm]
+          change mono g (i ::ₛ σ) = mono g σ * g i
+          exact (mono_cons g i σ).trans (mul_comm _ _)
 
 end Monomials
 
@@ -139,10 +144,10 @@ section HilbR
 
 variable (f : ℕ → A) (d : ℕ → ℕ)
 
-theorem relI_zero (n : ℕ) : relI f d 0 n = 𝔪 ^ (n + 1) := rfl
+theorem relI_zero (n : ℕ) : relI f d 0 n = (IsLocalRing.maximalIdeal A) ^ (n + 1) := rfl
 
 /-- **`length (mⁿ / mⁿ⁺¹) ≤ #Sym (Fin N) n`** when `m` is generated by `N` elements. -/
-theorem hilbR_zero_le {N : ℕ} (g : Fin N → A) (hg : Ideal.span (Set.range g) = 𝔪) (n : ℕ) :
+theorem hilbR_zero_le {N : ℕ} (g : Fin N → A) (hg : Ideal.span (Set.range g) = (IsLocalRing.maximalIdeal A)) (n : ℕ) :
     hilbR f d 0 n ≤ Fintype.card (Sym (Fin N) n) := by
   classical
   let v : Sym (Fin N) n → RPiece f d 0 n := fun σ =>
@@ -160,7 +165,7 @@ theorem hilbR_zero_le {N : ℕ} (g : Fin N → A) (hg : Ideal.span (Set.range g)
     rintro y -
     obtain ⟨x, rfl⟩ := Submodule.mkQ_surjective _ y
     obtain ⟨c, hc⟩ := Ideal.mem_span_range_iff_exists_fun.mp (pow_le_span_mono g hg n x.2)
-    have hx : x = ∑ σ, c σ • (⟨mono g σ, mono_mem g hg σ⟩ : (𝔪 ^ n : Ideal A)) := by
+    have hx : x = ∑ σ, c σ • (⟨mono g σ, mono_mem g hg σ⟩ : ((IsLocalRing.maximalIdeal A) ^ n : Ideal A)) := by
       apply Subtype.ext
       rw [Submodule.coe_sum, ← hc]
       rfl
@@ -179,7 +184,10 @@ theorem lenZ_sub_congr {I I' K K' : Ideal A} (h1 : I = I') (h2 : K = K') :
 
 /-- `hilbR f d 0` is the Hilbert function of `gr_m A`, i.e. of `grFam ⊥`. -/
 theorem hilbR_zero_eq (n : ℕ) : hilbR f d 0 n = lenZ (A := A) (grFam (⊥ : Ideal A) n) :=
-  lenZ_sub_congr (bot_sup_eq _).symm (by rw [relI_zero, bot_sup_eq])
+  lenZ_sub_congr (bot_sup_eq _).symm (by
+    rw [relI_zero]
+    change (IsLocalRing.maximalIdeal A) ^ (n + 1) = (⊥ : Ideal A) ⊔ (IsLocalRing.maximalIdeal A) ^ (n + 1)
+    rw [bot_sup_eq])
 
 /-- **`hilbR f d 0` has polynomial type** (Hilbert–Samuel). -/
 theorem orderLE_hilbR_zero_some : ∃ a, OrderLE (hilbR f d 0) a := by
@@ -209,7 +217,7 @@ theorem choose_le_bound (b n : ℕ) :
 
 /-- **The hypothesis `hA` of Lemma 4.1** for a local ring whose maximal ideal is generated by
 `b + 1` elements: the Hilbert function of `gr_m A` has order `≤ b + 1`. -/
-theorem orderLE_hilbR_zero {b : ℕ} (g : Fin (b + 1) → A) (hg : Ideal.span (Set.range g) = 𝔪) :
+theorem orderLE_hilbR_zero {b : ℕ} (g : Fin (b + 1) → A) (hg : Ideal.span (Set.range g) = (IsLocalRing.maximalIdeal A)) :
     OrderLE (hilbR f d 0) (b + 1) := by
   classical
   obtain ⟨a, ha⟩ := orderLE_hilbR_zero_some f d
@@ -231,9 +239,9 @@ end HilbR
 /-- **Lemma 4.1 (paper form).** If `m` is generated by `b + 1` elements and the initial forms of
 `f₀, …, f_{s-1}` (of degrees `dᵢ`) form a regular sequence in `gr_m A` (`hreg`), then for any
 ideal `I` containing the `fᵢ`, `dim (A ⧸ I) ≤ (b + 1) − s`. -/
-theorem lemma41_of_span {b s : ℕ} (g : Fin (b + 1) → A) (hg : Ideal.span (Set.range g) = 𝔪)
-    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
-    (hreg : ∀ (i n : ℕ) (a : A), a ∈ 𝔪 ^ n → f i * a ∈ relI f d i (n + d i) →
+theorem lemma41_of_span {b s : ℕ} (g : Fin (b + 1) → A) (hg : Ideal.span (Set.range g) = (IsLocalRing.maximalIdeal A))
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ (IsLocalRing.maximalIdeal A) ^ d i)
+    (hreg : ∀ (i n : ℕ) (a : A), a ∈ (IsLocalRing.maximalIdeal A) ^ n → f i * a ∈ relI f d i (n + d i) →
       a ∈ relI f d i n)
     {I : Ideal A} (hI : ∀ j < s, f j ∈ I) :
     ringKrullDim (A ⧸ I) ≤ ((b + 1 - s : ℕ) : WithBot ℕ∞) :=

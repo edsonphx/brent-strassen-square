@@ -120,7 +120,8 @@ theorem grIncl_exact (n : ℕ) :
     exact ⟨(filtSub J n).mkQ ⟨a, ha⟩, rfl⟩
   · rintro ⟨q, hq⟩
     obtain ⟨b, rfl⟩ := Submodule.mkQ_surjective (filtSub J n) q
-    simp only [grIncl_mkQ, Submodule.mkQ_apply, Submodule.Quotient.eq] at hq
+    change Submodule.Quotient.mk (b : A) = Submodule.Quotient.mk a at hq
+    rw [Submodule.Quotient.eq] at hq
     have h1 : (b : A) - a ∈ filt J n := filt_succ_le J n hq
     have h2 : a = (b : A) - ((b : A) - a) := by ring
     rw [h2]

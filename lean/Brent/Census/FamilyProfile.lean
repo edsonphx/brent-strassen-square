@@ -74,7 +74,7 @@ theorem rank_family_mode (pq : FamilyParameters k) (left : Bool) (i j : Fin 7) (
   rw [hval, show ((c (i, j) : kˣ) : k) • (L₀ * modeMat _ (i, j) m * R₀) =
       (((c (i, j) : kˣ) : k) • L₀) * modeMat _ (i, j) m * R₀ by
     rw [Matrix.smul_mul, Matrix.smul_mul],
-    rank_LMR _ _ _ ((c (i, j)).isUnit.smul hL₀) hR₀]
+    rank_LMR _ _ _ (isUnit_smul_matrix _ (c (i, j)).ne_zero _ hL₀) hR₀]
   cases left
   · obtain ⟨L, R, hL, hR, h⟩ := modeMat_rightFamily_units (fun l => pq.block l 0)
       (fun l => pq.block l 1) (fun l => pq.block l 2) j m
@@ -215,7 +215,8 @@ theorem unique_rankTwo_left (pq : FamilyParameters k) (i : Fin 7)
     (hi : i ≠ 0) (m : Mode) :
     ∃! j : Fin 7, (modeMat (pq.value true).coordinates (i, j) m).rank = 2 := by
   refine ⟨0, ?_, ?_⟩
-  · rw [rank_value_eq]
+  · change (modeMat (pq.value true).coordinates (i, 0) m).rank = 2
+    rw [rank_value_eq]
     simp [budget, hi]
   · intro j hj
     rw [rank_value_eq] at hj
@@ -227,7 +228,8 @@ theorem unique_rankTwo_right (pq : FamilyParameters k) (j : Fin 7)
     (hj : j ≠ 0) (m : Mode) :
     ∃! i : Fin 7, (modeMat (pq.value false).coordinates (i, j) m).rank = 2 := by
   refine ⟨0, ?_, ?_⟩
-  · rw [rank_value_eq]
+  · change (modeMat (pq.value false).coordinates (0, j) m).rank = 2
+    rw [rank_value_eq]
     simp [budget, hj]
   · intro i hi
     rw [rank_value_eq] at hi

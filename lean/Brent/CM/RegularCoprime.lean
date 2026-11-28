@@ -1,4 +1,5 @@
 import Brent.Groebner.Paper
+import Mathlib.RingTheory.MvPolynomial.Groebner
 
 /-!
 # The 54 quadrics form a regular sequence (roadmap step D, lines 421–436)
@@ -50,9 +51,11 @@ theorem mem_of_mul_mem_of_coprime {s : ℕ} (g : Fin s → MvPolynomial σ R)
       ∀ x, m.degree (g' a) x = 0 ∨ m.degree (g' b) x = 0 :=
     fun a b hab => hcop a b (fun h => hab (Subtype.ext h))
   have hGB := (isGroebnerBasis_iff m).mp (isGroebnerBasis_of_coprime m g' hmon' hcop')
-  obtain ⟨c, r, hdiv, -, hrem⟩ := m.div (b := g')
+  obtain ⟨c, r, hdiv, -, hrem⟩ := MonomialOrder.div (m := m) (b := g')
     (fun l => by rw [(hmon' l).leadingCoeff_eq_one]; exact isUnit_one) h
   have hsum : Finsupp.linearCombination _ g' c ∈ J := by
+    change Finsupp.linearCombination _ g' c ∈
+      Submodule.span (MvPolynomial σ R) (Set.range g')
     rw [← Finsupp.range_linearCombination]
     exact LinearMap.mem_range_self _ c
   -- `g i * r ∈ J`

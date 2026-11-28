@@ -85,25 +85,40 @@ theorem locMap_surjective : Function.Surjective (locMap q hJJ' hJq hJ'q) := by
   congr 1
   exact Subtype.ext ht
 
+include hJJ' in
 /-- Enlarging the ideal does not increase the local dimension at `q`. -/
 theorem ringKrullDim_locQ_le : ringKrullDim (LocQ J' q hJ'q) ≤ ringKrullDim (LocQ J q hJq) :=
   ringKrullDim_le_of_surjective _ (locMap_surjective q hJJ' hJq hJ'q)
 
+include hJJ' in
+set_option maxHeartbeats 8000000 in
 /-- A strictly larger ideal over a prime lowers the local dimension at `q` by at least one. -/
 theorem ringKrullDim_locQ_succ_le [J.IsPrime] {x : MvPolynomial σ k} (hxJ' : x ∈ J')
     (hxJ : x ∉ J) : ringKrullDim (LocQ J' q hJ'q) + 1 ≤ ringKrullDim (LocQ J q hJq) := by
   have hle : (mQ J q hJq).primeCompl ≤ nonZeroDivisors (MvPolynomial σ k ⧸ J) :=
     Ideal.primeCompl_le_nonZeroDivisors _
-  haveI : IsDomain (LocQ J q hJq) := IsLocalization.isDomain_of_le_nonZeroDivisors _ hle
+  haveI : IsDomain (LocQ J q hJq) :=
+    IsLocalization.isDomain_of_le_nonZeroDivisors (LocQ J q hJq) hle
+  have hinj : Function.Injective
+      (algebraMap (MvPolynomial σ k ⧸ J) (LocQ J q hJq)) :=
+    IsLocalization.injective (M := (mQ J q hJq).primeCompl) (LocQ J q hJq) hle
+  have hmk0 : Ideal.Quotient.mk J x ≠ 0 :=
+    fun h => hxJ (Ideal.Quotient.eq_zero_iff_mem.mp h)
   have hr0 : algebraMap (MvPolynomial σ k ⧸ J) (LocQ J q hJq) (Ideal.Quotient.mk J x) ≠ 0 := by
     intro h
-    have h' := IsLocalization.injective (M := (mQ J q hJq).primeCompl) (LocQ J q hJq) hle
-      (h.trans (map_zero _).symm)
-    exact hxJ (Ideal.Quotient.eq_zero_iff_mem.mp h')
-  refine ringKrullDim_succ_le_of_surjective (locMap q hJJ' hJq hJ'q)
-    (locMap_surjective q hJJ' hJq hJ'q) (mem_nonZeroDivisors_of_ne_zero hr0) ?_
-  rw [locMap, Localization.localRingHom_to_map, Ideal.Quotient.factor_mk,
-    Ideal.Quotient.eq_zero_iff_mem.mpr hxJ', map_zero]
+    apply hmk0
+    apply hinj
+    simpa only [map_zero] using h
+  have hnzd : algebraMap (MvPolynomial σ k ⧸ J) (LocQ J q hJq) (Ideal.Quotient.mk J x) ∈
+      nonZeroDivisors (LocQ J q hJq) :=
+    mem_nonZeroDivisors_of_ne_zero hr0
+  have hkill : locMap q hJJ' hJq hJ'q
+      (algebraMap (MvPolynomial σ k ⧸ J) (LocQ J q hJq) (Ideal.Quotient.mk J x)) = 0 := by
+    rw [locMap, Localization.localRingHom_to_map, Ideal.Quotient.factor_mk,
+      Ideal.Quotient.eq_zero_iff_mem.mpr hxJ', map_zero]
+  exact ringKrullDim_succ_le_of_surjective
+    (R := LocQ J q hJq) (S := LocQ J' q hJ'q)
+    (locMap q hJJ' hJq hJ'q) (locMap_surjective q hJJ' hJq hJ'q) hnzd hkill
 
 end Generic
 
@@ -206,7 +221,7 @@ end Specialize
 
 section GermFamily
 
-open LowerBound
+open LowerBound TangentData
 
 variable (k : Type) [Field k]
 

@@ -71,7 +71,7 @@ theorem positiveRank_sound (K : Type) [Field K] (q : Nat) [CharP K q]
     fin_cases m
     · exact h'.1
     · exact h'.2.1
-    · exact h'.2
+    · exact h'.2.2
   refine ⟨fun m => ?_, hc, hr⟩
   rw [rk, factor_map, chkCode_sound q _ _ (hc m), hr m]
 
@@ -114,7 +114,9 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 theorem usefulAnchors_2445_Q : usefulAnchors ℚ 2445 = {1, 25} := by
   apply exact_usefulAnchors ℚ 0 false 2445 w2445_Q _ (rkQ 2445)
-  · exact (Bool.and_eq_true.mp neg2445_Q).1
+  · have hw := neg2445_Q
+    simp only [negOK, Bool.and_eq_true] at hw
+    exact hw.1
   · decide +kernel
   · decide +kernel
 
@@ -122,7 +124,9 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 theorem usefulAnchors_5969_Q : usefulAnchors ℚ 5969 = {3} := by
   apply exact_usefulAnchors ℚ 0 false 5969 w5969_Q _ (rkQ 5969)
-  · exact (Bool.and_eq_true.mp neg5969_Q).1
+  · have hw := neg5969_Q
+    simp only [negOK, Bool.and_eq_true] at hw
+    exact hw.1
   · decide +kernel
   · decide +kernel
 
@@ -130,7 +134,9 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 theorem usefulAnchors_2445_F : usefulAnchors (ZMod 3) 2445 = {1, 25} := by
   apply exact_usefulAnchors (ZMod 3) 3 true 2445 w2445_F _ (rkF 2445)
-  · exact (Bool.and_eq_true.mp neg2445_F).1
+  · have hw := neg2445_F
+    simp only [negOK, Bool.and_eq_true] at hw
+    exact hw.1
   · decide +kernel
   · decide +kernel
 
@@ -138,7 +144,9 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 theorem usefulAnchors_5969_F : usefulAnchors (ZMod 3) 5969 = {3} := by
   apply exact_usefulAnchors (ZMod 3) 3 true 5969 w5969_F _ (rkF 5969)
-  · exact (Bool.and_eq_true.mp neg5969_F).1
+  · have hw := neg5969_F
+    simp only [negOK, Bool.and_eq_true] at hw
+    exact hw.1
   · decide +kernel
   · decide +kernel
 

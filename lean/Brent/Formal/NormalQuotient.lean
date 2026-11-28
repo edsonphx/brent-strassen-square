@@ -53,7 +53,9 @@ theorem free_restriction_injective (col : Fin 2101 → V) (hc : Function.Injecti
       coeff_eqAt (strassenSquare_solves (ZMod 3))] at h
     exact h.symm
   have hd : IsUnit M.det := by
-    rw [hM, ← RingHom.map_det]
+    rw [hM]
+    change IsUnit (rho3.mapMatrix (minorAt (strassenSquare R0) col eqn)).det
+    rw [← RingHom.map_det]
     exact hu.map rho3
   let w : Fin 2101 → ZMod 3 := fun j => v (col j)
   have hw : M *ᵥ w = 0 := by
@@ -116,7 +118,7 @@ theorem free_frame_unit (col : Fin 2101 → V) (hc : Function.Injective col)
 formal isomorphism. -/
 theorem frame_subst_bijective (col : Fin 2101 → V) (hc : Function.Injective col)
     (eqn : Fin 2101 → E) (hu : IsUnit (minorAt (strassenSquare R0) col eqn).det) :
-    Function.Bijective (subst (fun x : Free col => frameLinear R0 x)) := by
+    Function.Bijective (subst (R := R0) (fun x : Free col => frameLinear R0 x)) := by
   classical
   let e : Z ≃ Free col := Fintype.equivOfCardEq (by
     rw [Fintype.card_fin, card_free col hc])
@@ -138,7 +140,7 @@ on taking the quotient. -/
 theorem frozen_residual_map_of_free_bijective {R : Type} [CommRing R] [Nontrivial R]
     (col : Fin 2101 → V) (hc : Function.Injective col)
     (eqn : Fin 2101 → E)
-    (hdc : Function.Bijective (subst (fun x : Free col => frameLinear R x)))
+    (hdc : Function.Bijective (subst (R := R) (fun x : Free col => frameLinear R x)))
     (b : V → MvPowerSeries V R) (hb : ∀ x, constantCoeff (b x) = 0)
     (hab : ∀ x, subst (newCoord (strassenSquare R) col hc eqn) (b x) = X x)
     (hba : ∀ x, subst b (newCoord (strassenSquare R) col hc eqn x) = X x) :
@@ -146,7 +148,7 @@ theorem frozen_residual_map_of_free_bijective {R : Type} [CommRing R] [Nontrivia
     let hY : ∀ x, constantCoeff (Y x) = 0 := fun x =>
       constantCoeff_subst_eq_zero (hasSubst_of_constantCoeff_zero (centered_freeFrame R col))
         (centered_freeFrame R col) (hb x)
-    let g := (substAlgHom (hasSubst_of_constantCoeff_zero hY)).toRingHom
+    let g := (substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hY)).toRingHom
     Function.Surjective g ∧ RingHom.ker g ≤ idealAt (strassenSquare R) := by
   classical
   dsimp only
@@ -169,11 +171,13 @@ theorem frozen_residual_map_of_free_bijective {R : Type} [CommRing R] [Nontrivia
         exact hx
       · rw [dif_neg hx]
         exact killCompl_X (e := freeEmb col) (⟨x,hx⟩ : Free col)
-    have hsub (x : V) : subst d (killCompl (freeEmb col) (X x)) = c x := by
+    have hsub (x : V) : subst d (killCompl (R := R) (freeEmb col)
+        (X x : MvPowerSeries V R)) = c x := by
       rw [show killCompl (freeEmb col) (X x : MvPowerSeries V R) =
         (fun x : V => if h : x ∈ Set.range col then 0 else X (⟨x,h⟩ : Free col)) x from congrFun hkill x]
       by_cases hx : x ∈ Set.range col
-      · simp [c, freeFrame, hx, ← substAlgHom_apply hd]
+      · simp [c, freeFrame, hx]
+        rw [← substAlgHom_apply (R := R) (show HasSubst d from hd), map_zero]
       · simp [c, freeFrame, hx, subst_X hd, d]
     have hk' : killCompl (freeEmb col) f =
         subst (fun x : V => killCompl (freeEmb col) (X x : MvPowerSeries V R)) f := by
@@ -194,32 +198,40 @@ theorem frozen_residual_map_of_free_bijective {R : Type} [CommRing R] [Nontrivia
   have hY (f : MvPowerSeries V R) :
       subst (fun x => subst c (b x)) f = subst d (killCompl (freeEmb col) (subst b f)) := by
     rw [← subst_comp_subst_apply hsb hs, hcomp]
+  have hcenter (x : V) : constantCoeff (subst c (b x)) = 0 :=
+    constantCoeff_subst_eq_zero hs (centered_freeFrame R col) (hb x)
+  have happly (f : MvPowerSeries V R) :
+      (substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hcenter)).toRingHom f =
+        subst (fun x => subst c (b x)) f := by
+    change substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hcenter) f = _
+    exact substAlgHom_apply _ _
   constructor
   · intro z
     obtain ⟨u,rfl⟩ := hdc.2 z
     obtain ⟨w,rfl⟩ := killCompl_surjective (k := R) (freeEmb col) u
     refine ⟨subst a w, ?_⟩
-    change subst (fun x => subst c (b x)) (subst a w) = _
-    rw [hY, hinv']
+    change (substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hcenter)).toRingHom
+      (subst a w) = _
+    rw [happly, hY, hinv']
   · intro f hf
-    change subst (fun x => subst c (b x)) f = 0 at hf
-    rw [hY] at hf
+    change (substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hcenter)).toRingHom f = 0 at hf
+    rw [happly, hY] at hf
     have hk : killCompl (freeEmb col) (subst b f) = 0 := hdc.1 (by
-      rw [hf, ← substAlgHom_apply hd, map_zero])
+      rw [hf, ← substAlgHom_apply (R := R) hd, map_zero])
     have hm : subst b f ∈ Ideal.span (X '' (Set.range col) : Set (MvPowerSeries V R)) := by
       rw [← range_freeEmb_compl, ← ker_killCompl]
       exact hk
-    have hmap := Ideal.mem_map_of_mem (substAlgHom ha) hm
+    have hmap := Ideal.mem_map_of_mem (substAlgHom (R := R) ha) hm
     rw [Ideal.map_span] at hmap
-    have hle : Ideal.span ((substAlgHom ha) '' (X '' Set.range col)) ≤
+    have hle : Ideal.span ((substAlgHom (R := R) ha) '' (X '' Set.range col)) ≤
         idealAt (strassenSquare R) := by
       rw [Ideal.span_le]
       rintro _ ⟨_, ⟨_, ⟨j,rfl⟩,rfl⟩,rfl⟩
       rw [substAlgHom_X, newCoord_col]
       exact Ideal.subset_span ⟨eqn j,rfl⟩
     have hfinal := hle hmap
-    change subst a (subst b f) ∈ idealAt (strassenSquare R) at hfinal
-    rwa [hinv] at hfinal
+    change substAlgHom (R := R) ha (subst b f) ∈ idealAt (strassenSquare R) at hfinal
+    rwa [substAlgHom_apply, hinv] at hfinal
 
 /-- The full residual ideal (all 4096 equations, including the 2101 zero
 ones), not merely a collection of its quadratic initial forms. -/
@@ -227,6 +239,22 @@ noncomputable def residualIdeal {R : Type} [CommRing R] [Nontrivial R]
     (Y : V → MvPowerSeries Z R) : Ideal (MvPowerSeries Z R) :=
   Ideal.span (Set.range fun e : E => subst Y (eqAt (strassenSquare R) e))
 
+/-- The image of every centered equation is its actual formal substitution. -/
+private theorem map_idealAt_subst {R : Type} [CommRing R] [Nontrivial R]
+    (Y : V → MvPowerSeries Z R) (hY : ∀ x, constantCoeff (Y x) = 0) :
+    (idealAt (strassenSquare R)).map
+      (substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hY)).toRingHom =
+      residualIdeal Y := by
+  rw [idealAt, Ideal.map_span, ← Set.range_comp]
+  unfold residualIdeal
+  apply congrArg Ideal.span
+  apply congrArg Set.range
+  funext e
+  change substAlgHom (R := R) (hasSubst_of_constantCoeff_zero hY)
+    (eqAt (strassenSquare R) e) = _
+  exact substAlgHom_apply _ _
+
+open Classical in
 /-- Exactly 1995 rows are unselected. -/
 theorem card_unselected (eqn : Fin 2101 → E) (he : Function.Injective eqn) :
     Fintype.card ↥(Set.range eqn)ᶜ = 1995 := by
@@ -248,6 +276,7 @@ theorem residualIdeal_eq_unselected {R : Type} [CommRing R] [Nontrivial R]
     rintro _ ⟨e,rfl⟩
     by_cases he : e ∈ Set.range eqn
     · obtain ⟨j,rfl⟩ := he
+      change subst Y (eqAt (strassenSquare R) (eqn j)) ∈ _
       rw [h j]
       exact Ideal.zero_mem _
     · exact Ideal.subset_span ⟨⟨e,he⟩,rfl⟩
@@ -274,11 +303,11 @@ theorem normal_elimination_frozen_quotient :
   have hc0 := centered_freeFrame R0 col
   have hs := hasSubst_of_constantCoeff_zero hc0
   have hY (x : V) : constantCoeff (Y x) = 0 := constantCoeff_subst_eq_zero hs hc0 (hb x)
-  let g := (substAlgHom (hasSubst_of_constantCoeff_zero hY)).toRingHom
+  let g := (substAlgHom (R := R0) (hasSubst_of_constantCoeff_zero hY)).toRingHom
   have hg : Function.Surjective g ∧ RingHom.ker g ≤ idealAt (strassenSquare R0) :=
     frozen_residual_map_of_free_bijective col hc eqn (frame_subst_bijective col hc eqn hu) b hb hab hba
   have hi : (idealAt (strassenSquare R0)).map g = residualIdeal Y := by
-    rw [idealAt, Ideal.map_span, ← Set.range_comp] <;> rfl
+    exact map_idealAt_subst Y hY
   refine ⟨col,eqn,Y,hc,he,hY,inverse_in_frame col hc eqn b hb hab, ?_, ?_, ?_⟩
   · intro j
     change subst (fun x => subst c (b x)) (eqAt (strassenSquare R0) (eqn j)) = 0
@@ -295,7 +324,7 @@ Z_(3).  Its entries are the actual integer frame entries. -/
 theorem frame_subst_bijective_baseChange {K : Type} [CommRing K] [Nontrivial K]
     (rho : R0 →+* K) (col : Fin 2101 → V) (hc : Function.Injective col)
     (eqn : Fin 2101 → E) (hu : IsUnit (minorAt (strassenSquare R0) col eqn).det) :
-    Function.Bijective (subst (fun x : Free col => frameLinear K x)) := by
+    Function.Bijective (subst (R := K) (fun x : Free col => frameLinear K x)) := by
   classical
   let e : Z ≃ Free col := Fintype.equivOfCardEq (by
     rw [Fintype.card_fin, card_free col hc])
@@ -306,7 +335,10 @@ theorem frame_subst_bijective_baseChange {K : Type} [CommRing K] [Nontrivial K]
         ((minorInt (fun i => (e i).val) id).map (Int.cast : ℤ → R0)).map rho := by
     ext i j
     simp [coeff_frameLinear, minorInt, fR, map_intCast]
-  rw [he, ← RingHom.map_det]
+  rw [he]
+  change IsUnit (rho.mapMatrix ((minorInt (fun i => (e i).val) id).map
+    (Int.cast : ℤ → R0))).det
+  rw [← RingHom.map_det]
   exact (free_frame_unit col hc eqn hu e).map rho
 
 /-- All centered cubic equations commute with coefficient change from Z_(3). -/
@@ -371,11 +403,11 @@ theorem normal_elimination_completion_baseChange :
   have hc0 := centered_freeFrame R0 col
   have hs := hasSubst_of_constantCoeff_zero hc0
   have hY (x : V) : constantCoeff (Y x) = 0 := constantCoeff_subst_eq_zero hs hc0 (hb x)
-  let g := (substAlgHom (hasSubst_of_constantCoeff_zero hY)).toRingHom
+  let g := (substAlgHom (R := R0) (hasSubst_of_constantCoeff_zero hY)).toRingHom
   have hg := frozen_residual_map_of_free_bijective col hc eqn
     (frame_subst_bijective col hc eqn hu) b hb hab hba
   have hi : (idealAt (strassenSquare R0)).map g = residualIdeal Y := by
-    rw [idealAt, Ideal.map_span, ← Set.range_comp] <;> rfl
+    exact map_idealAt_subst Y hY
   refine ⟨col,eqn,Y,hc,he,hY,inverse_in_frame col hc eqn b hb hab,?_,
     ⟨(residualQuotientEquiv g hg.1 _ hg.2).trans (Ideal.quotEquivOfEq hi)⟩,?_⟩
   · intro j
@@ -389,10 +421,12 @@ theorem normal_elimination_completion_baseChange :
     let bK : V → MvPowerSeries V K := fun x => MvPowerSeries.map rho (b x)
     let YK : V → MvPowerSeries Z K := fun x => MvPowerSeries.map rho (Y x)
     have hbK (x : V) : constantCoeff (bK x) = 0 := by
-      rw [← coeff_zero_eq_constantCoeff_apply, bK, coeff_map,
+      change constantCoeff (MvPowerSeries.map rho (b x)) = 0
+      rw [← coeff_zero_eq_constantCoeff_apply, coeff_map,
         coeff_zero_eq_constantCoeff_apply, hb x, map_zero]
     have hYK (x : V) : constantCoeff (YK x) = 0 := by
-      rw [← coeff_zero_eq_constantCoeff_apply, YK, coeff_map,
+      change constantCoeff (MvPowerSeries.map rho (Y x)) = 0
+      rw [← coeff_zero_eq_constantCoeff_apply, coeff_map,
         coeff_zero_eq_constantCoeff_apply, hY x, map_zero]
     have hy (x : V) : YK x = subst (freeFrame K col) (bK x) := by
       change MvPowerSeries.map rho (subst c (b x)) = _
@@ -404,23 +438,25 @@ theorem normal_elimination_completion_baseChange :
       (constantCoeff_newCoord _ (strassenSquare_solves R0) col hc eqn) hb hba hab
     rw [show (fun x => MvPowerSeries.map rho (newCoord (strassenSquare R0) col hc eqn x)) =
       newCoord (strassenSquare K) col hc eqn from funext (map_newCoord_integral rho col hc eqn)]
-      at habK hbaK
-    let gK := (substAlgHom (hasSubst_of_constantCoeff_zero hYK)).toRingHom
+      at habK
+    simp only [map_newCoord_integral rho col hc eqn] at hbaK
+    let gK := (substAlgHom (R := K) (hasSubst_of_constantCoeff_zero hYK)).toRingHom
     have hgK : Function.Surjective gK ∧ RingHom.ker gK ≤ idealAt (strassenSquare K) := by
       have hh := frozen_residual_map_of_free_bijective col hc eqn
         (frame_subst_bijective_baseChange rho col hc eqn hu) bK hbK habK hbaK
       have hY' (x : V) : constantCoeff (subst (freeFrame K col) (bK x)) = 0 :=
         constantCoeff_subst_eq_zero (hasSubst_of_constantCoeff_zero (centered_freeFrame K col))
           (centered_freeFrame K col) (hbK x)
-      have hmap : gK = (substAlgHom (hasSubst_of_constantCoeff_zero hY')).toRingHom := by
+      have hmap : gK = (substAlgHom (R := K) (hasSubst_of_constantCoeff_zero hY')).toRingHom := by
         apply RingHom.ext
         intro f
-        change subst YK f = subst (fun x => subst (freeFrame K col) (bK x)) f
-        rw [funext hy]
+        change substAlgHom (R := K) (hasSubst_of_constantCoeff_zero hYK) f =
+          substAlgHom (R := K) (hasSubst_of_constantCoeff_zero hY') f
+        rw [substAlgHom_apply, substAlgHom_apply, funext hy]
       rw [hmap]
       exact hh
     have hiK : (idealAt (strassenSquare K)).map gK = residualIdeal YK := by
-      rw [idealAt, Ideal.map_span, ← Set.range_comp] <;> rfl
+      exact map_idealAt_subst YK hYK
     refine ⟨hYK,fun e => ?_,?_⟩
     · rw [map_subst_centered rho hY, map_eqAt_integral]
     · exact ⟨(sqEquiv K).trans ((residualQuotientEquiv gK hgK.1 _ hgK.2).trans
@@ -437,7 +473,7 @@ theorem coefficientMap_exists (K : Type) [Field K] (hK : CharP K 3 ∨ CharZero 
         IsUnit ((Int.castRingHom K) y) := by
       apply Ne.isUnit
       intro hz
-      have hy : (y : ℤ) = 0 := Int.cast_injective (R := K) (by simpa using hz)
+      have hy : (y : ℤ) = 0 := Int.cast_injective (α := K) (by simpa using hz)
       exact y.2 (by rw [hy]; exact Ideal.zero_mem _)
     exact ⟨IsLocalization.lift (M := (Ideal.span {(3 : ℤ)}).primeCompl) (S := R0) hu⟩
 

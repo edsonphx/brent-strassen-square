@@ -9,6 +9,8 @@ the pivot submatrix is triangular with diagonal ±1 over every coefficient ring.
 open scoped BigOperators Matrix
 namespace Brent.LeftKernelLift
 
+set_option maxRecDepth 10000
+
 open Brent.JacobianTrace Brent.Z3 Brent.CM.LiftInstance
 
 variable (R : Type*) [CommRing R]
@@ -90,7 +92,9 @@ theorem D_unit : IsUnit (D R).det := by
     have h := hp i
     simp only [SparseRow.checkPivot, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
     have hz := SparseRow.coeff_zero_below _ _ _ (increasing_of_auxiliary checkedAuxiliary hij) h.2
-    simp [D, basisRow, red, vec, hz]
+    change (SparseRow.coefficient (pivot j).val (reduced (select i)) : R) = 0
+    change SparseRow.coefficient (pivot j).val (reduced (select i)) = 0 at hz
+    rw [hz, Int.cast_zero]
   rw [Matrix.det_of_upperTriangular ht]
   refine IsUnit.prod_univ_iff.mpr fun i => ?_
   have h := hp i
@@ -100,17 +104,32 @@ theorem D_unit : IsUnit (D R).det := by
 /-- Insert correction coefficients only on the chosen pivot coordinates. -/
 def insertPivot (c : P → R) (e : E) : R := ∑ j : P, if pivot j = e then c j else 0
 
-theorem pair_insertPivot (l : E → R) (c : P → R) (i : P) :
-    pair R (fun e => l e + insertPivot R c e) (basisRow R i) =
-      pair R l (basisRow R i) + (D R *ᵥ c) i := by
+/-- Prove the insertion identity with abstract index types, so simplification
+never unfolds the concrete 4096- and 2101-element enumerations. -/
+private theorem pair_insert_generic {ι κ : Type*} [Fintype ι] [Fintype κ]
+    [DecidableEq ι] (p : κ → ι) (v l : ι → R) (c : κ → R) :
+    (∑ e, v e * (l e + ∑ j : κ, if p j = e then c j else 0)) =
+      (∑ e, v e * l e) + ∑ j, v (p j) * c j := by
   classical
-  change (∑ e, basisRow R i e * (l e + ∑ j : P, if pivot j = e then c j else 0)) =
-    (∑ e, basisRow R i e * l e) + (D R *ᵥ c) i
   simp only [mul_add, Finset.sum_add_distrib, Finset.mul_sum]
   congr 1
   rw [Finset.sum_comm]
-  simp only [Matrix.mulVec, dotProduct, D, mul_ite, mul_zero, Finset.sum_ite_eq',
-    Finset.mem_univ, if_true]
+  simp only [mul_ite, mul_zero]
+  apply Finset.sum_congr rfl
+  intro j _
+  calc
+    (∑ e : ι, if p j = e then v e * c j else 0) =
+        (if p j = p j then v (p j) * c j else 0) := by
+      apply Finset.sum_eq_single (p j)
+      · intro e _ he
+        rw [if_neg (Ne.symm he)]
+      · simp
+    _ = v (p j) * c j := if_pos rfl
+
+theorem pair_insertPivot (l : E → R) (c : P → R) (i : P) :
+    pair R (fun e => l e + insertPivot R c e) (basisRow R i) =
+      pair R l (basisRow R i) + (D R *ᵥ c) i := by
+  exact pair_insert_generic R pivot (basisRow R i) l c
 
 /-- Projection to the left kernel, using only the unit pivot determinant. -/
 noncomputable def project (l : E → R) : E → R :=
@@ -170,7 +189,9 @@ theorem inLeft_iff_jacobian (l : E → R) : InLeft R l ↔
     rw [← eq x]
     exact h _
   · intro h i
-    simpa only [Equiv.apply_symm_apply, eq] using h (squareVariableNumber.symm i)
+    have hh := h (squareVariableNumber.symm i)
+    rw [← eq (squareVariableNumber.symm i), Equiv.apply_symm_apply] at hh
+    exact hh
 
 theorem actual_leftKernel_lift_mod3 (l : E → ZMod 3)
     (h : ∀ x : Variable SquareVertex SquareSummand,
@@ -215,11 +236,22 @@ noncomputable def insertLin : (P → R) →ₗ[R] (E → R) :=
 noncomputable def projectLin : (E → R) →ₗ[R] (E → R) :=
   LinearMap.id + insertLin R ∘ₗ Matrix.mulVecLin ((D R)⁻¹) ∘ₗ (-selectedMap R)
 
+/-- Evaluate the composed linear map before specializing its index types. -/
+private theorem projectLin_eval_generic {ι κ : Type*} [Fintype κ] [DecidableEq κ]
+    (A : (κ → R) →ₗ[R] (ι → R)) (M : Matrix κ κ R)
+    (B : (ι → R) →ₗ[R] (κ → R)) (v : ι → R) :
+    (LinearMap.id + A ∘ₗ Matrix.mulVecLin M ∘ₗ (-B) : (ι → R) →ₗ[R] (ι → R)) v =
+      v + A (M *ᵥ (-(B v))) := by
+  simp only [LinearMap.add_apply, LinearMap.id_apply, LinearMap.comp_apply,
+    LinearMap.neg_apply, Matrix.mulVecLin_apply]
+
 theorem projectLin_apply (l : E → R) : projectLin R l = project R l := by
+  have hneg : -(selectedMap R l) = fun i => -pair R l (basisRow R i) := by
+    funext i
+    rw [Pi.neg_apply, selectedMap_apply]
+  rw [projectLin, projectLin_eval_generic, hneg]
   funext e
-  simp only [projectLin, LinearMap.add_apply, LinearMap.id_apply, LinearMap.comp_apply,
-    LinearMap.neg_apply, Pi.neg_apply, Pi.add_apply, insertLin_apply,
-    Matrix.mulVecLin_apply, project] <;> rfl
+  rw [Pi.add_apply, insertLin_apply] <;> rfl
 
 /-- Linear retraction, not just an idempotent function on the underlying set. -/
 theorem leftKernel_linear_retraction :
@@ -313,7 +345,7 @@ noncomputable def leftKernelFreeEquiv : leftKer R ≃ₗ[R] (FreeCoord → R) :=
     exact project_freeExtend R c e
 
 /-- Explicit basis of the entire kernel, valid over every coefficient ring. -/
-noncomputable def leftKernelBasis : Basis FreeCoord R (leftKer R) := by
+noncomputable def leftKernelBasis : Module.Basis FreeCoord R (leftKer R) := by
   classical
   exact (Pi.basisFun R FreeCoord).map (leftKernelFreeEquiv R).symm
 

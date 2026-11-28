@@ -140,7 +140,7 @@ def principalPieceMap (m : Ideal R) (f : R) (j : ℕ) :=
       intro x hx
       apply LinearMap.mem_ker.mpr
       apply (Submodule.Quotient.mk_eq_zero _).mpr
-      exact le_sup_right hx)
+      exact (le_sup_right : m ^ (j + 1) ≤ Ideal.span ({f} : Set R) ⊔ m ^ (j + 1)) hx)
 
 theorem mkQ_mem_ker_principalPieceMap (m : Ideal R) (f : R) (j : ℕ)
     (x : (m ^ j : Ideal R)) :
@@ -276,11 +276,13 @@ theorem principal_exact (m : Ideal R) (f : R) {d : ℕ} (hf : f ∈ m ^ d)
 def productRepresentative (m : Ideal R) (i j : ℕ) :
     (m ^ i : Ideal R) →ₗ[R] (m ^ j : Ideal R) →ₗ[R] PowerPiece m (i + j) where
   toFun a := (nextStep m (i + j)).mkQ.comp
-    { toFun := fun b => ⟨a.val * b.val, by
+    ({
+      toFun := fun b => ⟨a.val * b.val, by
         rw [pow_add]
         exact Ideal.mul_mem_mul a.property b.property⟩
       map_add' := fun b c => Subtype.ext (mul_add a.val b.val c.val)
-      map_smul' := fun r b => Subtype.ext (by simp [smul_eq_mul, mul_left_comm]) }
+      map_smul' := fun r b => Subtype.ext (by simp [smul_eq_mul, mul_left_comm]) } :
+        (m ^ j : Ideal R) →ₗ[R] (m ^ (i + j) : Ideal R))
   map_add' := by
     intro a b
     apply LinearMap.ext

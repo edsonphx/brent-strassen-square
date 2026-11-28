@@ -50,7 +50,7 @@ actual frozen integral frame, because every frame vector is in the kernel. -/
 theorem coeff_frame_eqAt (e : E) (i : Z) :
     coeff (single i 1) (subst (frameLinear R0) (eqAt (strassenSquare R0) e)) = 0 := by
   classical
-  rw [coeff_single_subst (hasSubst_of_constantCoeff_zero (centered_frameLinear R0))]
+  rw [coeff_single_subst (centered_frameLinear R0)]
   simp only [coeff_frameLinear, coeff_eqAt (strassenSquare_solves R0)]
   have he := frame_inKer R0 i e
   change (∑ x, (JInt e x : R0) * fR R0 i x) = 0 at he
@@ -95,8 +95,8 @@ theorem inverse_in_frame {n : ℕ} (col : Fin n → V) (hc : Function.Injective 
       centered_frameLinear, sub_zero]
   · intro i
     have he := congrArg (coeff (single i 1)) hcomp
-    rw [coeff_single_subst (hasSubst_of_constantCoeff_zero hg0)] at he
-    rw [map_sub, coeff_single_subst (hasSubst_of_constantCoeff_zero hc0)]
+    rw [coeff_single_subst hg0] at he
+    rw [map_sub, coeff_single_subst hc0]
     simp_rw [hg] at he
     rw [he, sub_self]
 
@@ -201,10 +201,11 @@ theorem ofCoords_coord (g : V → S) (x : V) : (ofCoords g).coordinates x = g x 
   obtain ⟨s,m,a⟩ := x
   cases m <;> rfl
 
+set_option maxHeartbeats 2000000 in
 theorem linear_frame_decomposition : ofCoords (frameLinear R0) =
     Decomposition.lc (fun i : Z => X i) (fun i => (frameDirection R0 i).map C) := by
   apply Decomposition.eq_of_components <;> funext s a <;>
-    simp [ofCoords, frameLinear, Decomposition.lc, Decomposition.map,
+    simp only [ofCoords, frameLinear, Decomposition.lc, Decomposition.map,
       frameDirection, fR, fInt, MvPowerSeries.smul_eq_C_mul, mul_comm]
 
 theorem subst_eqAt_entry (Y : V → S) (hY : ∀ x, constantCoeff (Y x) = 0) (e : E) :
@@ -212,16 +213,30 @@ theorem subst_eqAt_entry (Y : V → S) (hY : ∀ x, constantCoeff (Y x) = 0) (e 
       (((strassenSquare R0).map C).line (ofCoords Y) 1).entry e.1 e.2.1 e.2.2 -
         ((strassenSquare R0).map C).entry e.1 e.2.1 e.2.2 := by
   have hs := hasSubst_of_constantCoeff_zero hY
-  rw [← substAlgHom_apply hs, eqAt, ← RingHom.comp_apply, MvPolynomial.comp_eval₂Hom,
-    eval₂_equation_gen]
+  rw [← substAlgHom_apply hs, eqAt]
+  change (substAlgHom hs).toRingHom _ = _
+  rw [← RingHom.comp_apply, MvPolynomial.comp_eval₂Hom, eval₂_equation_gen]
   have hc (r : R0) : substAlgHom hs (C r) = C r := by
     have h := (substAlgHom hs).commutes r
     simpa only [algebraMap_apply] using h
-  simp only [Function.comp_def, RingHom.comp_apply, AlgHom.toRingHom_eq_coe, map_add,
-    hc, substAlgHom_X, Decomposition.entry_map, strassenSquare_solves R0]
+  have hc' (r : R0) : (substAlgHom hs).toRingHom (C r) = C r := hc r
+  have hx' (i : V) : (substAlgHom (R := R0) hs).toRingHom
+      (MvPowerSeries.X (R := R0) i) = Y i := by
+    change substAlgHom (R := R0) hs (MvPowerSeries.X (R := R0) i) = Y i
+    exact substAlgHom_X (R := R0) hs i
+  simp only [RingHom.comp_apply, map_add, hc', hx', Decomposition.entry_map]
   congr 1
+  apply congrArg (fun d : Decomposition S SquareVertex SquareSummand =>
+    d.entry e.1 e.2.1 e.2.2)
   apply Decomposition.eq_of_components <;> funext s a <;>
     simp [ofCoords, Decomposition.line, Decomposition.map, Decomposition.coordinates]
+  have hsol := strassenSquare_solves R0
+  apply congrArg (fun r : R0 => (C r : S))
+  symm
+  first
+  | exact hsol e.1 e.2.1 e.2.2
+  | exact hsol e
+  | exact congrFun (congrFun (congrFun hsol e.1) e.2.1) e.2.2
 
 theorem exact_weight_annihilates (ell : Fin 54) (x : V) :
     ∑ e : E, ((strassenSquare R0).map C).jacobianColumn x e.1 e.2.1 e.2.2 *
@@ -237,7 +252,7 @@ theorem actual_residual_initial_quadric (ell : Fin 54) (Y : V → S)
     LowZero 3 ((∑ e : E, liftedWeight ell e * subst Y (eqAt (strassenSquare R0) e)) -
       (fullFrameQuadric ell : S)) := by
   let m := mX Z R0
-  let p := (strassenSquare R0).map C
+  let p : Decomposition S SquareVertex SquareSummand := (strassenSquare R0).map C
   let L := ofCoords (frameLinear R0)
   have hYm (x : V) : (ofCoords Y).coordinates x ∈ m := by
     rw [ofCoords_coord, ← pow_one m]
@@ -252,17 +267,24 @@ theorem actual_residual_initial_quadric (ell : Fin 54) (Y : V → S)
     exact mem_pow_of_lowZero 2 _ (hYL x)
   have h := weighted_residual_mod_cube m p (ofCoords Y) L (liftedWeight ell)
     hYm hLm hdiff (exact_weight_annihilates ell)
-  simp_rw [← subst_eqAt_entry Y hY] at h
+  have hres (e : E) :
+      (p.line (ofCoords Y) 1).entry e.1 e.2.1 e.2.2 - p.entry e.1 e.2.1 e.2.2 =
+        subst Y (eqAt (strassenSquare R0) e) := (subst_eqAt_entry Y hY e).symm
+  simp_rw [hres] at h
+  have coe_sum {ι : Type} (s : Finset ι) (f : ι → MvPolynomial Z R0) :
+      ((∑ i ∈ s, f i : MvPolynomial Z R0) : S) = ∑ i ∈ s, (f i : S) := by
+    exact map_sum (MvPolynomial.coeToMvPowerSeries.ringHom : MvPolynomial Z R0 →+* S) f s
   have hquad : (fullFrameQuadric ell : S) = ∑ e : E,
       liftedWeight ell e * p.quadraticEntry L e.1 e.2.1 e.2.2 := by
-    rw [fullFrameQuadric, MvPolynomial.coe_sum]
+    rw [fullFrameQuadric, coe_sum]
     refine Finset.sum_congr rfl fun e _ => ?_
     rw [MvPolynomial.coe_mul, MvPolynomial.coe_C]
     congr 1
     rw [show L = Decomposition.lc (fun i : Z => X i) (fun i => (frameDirection R0 i).map C)
       from linear_frame_decomposition]
     simp [Decomposition.quadraticEntry, Decomposition.lc, Decomposition.map, p,
-      MvPolynomial.coe_sum, MvPolynomial.coe_mul, MvPolynomial.coe_C, MvPolynomial.coe_X]
+      coe_sum, MvPolynomial.coe_add, MvPolynomial.coe_mul, MvPolynomial.coe_C,
+      MvPolynomial.coe_X, smul_eq_mul]
   rw [hquad]
   exact lowZero_of_mem_pow 3 h
 
@@ -277,8 +299,15 @@ noncomputable def liftPolar (ell : Fin 54) (i j : Z) : R0 :=
     (frameDirection R0 j) e.1 e.2.1 e.2.2 * lamExact ell (squareEquationNumber e)
 
 theorem liftBilinear_diag (ell : Fin 54) (i : Z) : liftBilinear ell i i = 0 := by
+  have htwo : (2 : R0) ≠ 0 := by
+    intro h
+    have hz : (2 : ZMod 3) = 0 := by
+      have hh := congrArg (fun r : R0 => rho3 r) h
+      change rho3 (2 : R0) = rho3 0 at hh
+      simpa only [map_ofNat, map_zero] using hh
+    exact (by decide : (2 : ZMod 3) ≠ 0) hz
   exact KernelVanishing.square_zero _ (lamExact_annihilates ell)
-    (fun r hr => (mul_eq_zero.mp hr).resolve_left (by norm_num)) i
+    (fun r hr => (mul_eq_zero.mp hr).resolve_left htwo) i
 
 theorem liftBilinear_polar (ell : Fin 54) (i j : Z) :
     liftBilinear ell i j + liftBilinear ell j i = liftPolar ell i j := by
@@ -342,7 +371,12 @@ theorem liftPolar_mixed (ell a b : Fin 54) : liftPolar ell (xFrameIndex a) (yFra
       strassenSquareInt.u s e.1 * ((xDirection a).v s e.2.1 + (yDirection b).v s e.2.1) *
         ((xDirection a).w s e.2.2 + (yDirection b).w s e.2.2) - _ - _ = _
     ring
-  rw [he, ← CharThree.polarizedEntry_map] <;> rfl
+  rw [he]
+  change (strassenSquareInt.map (Int.castRingHom R0)).polarizedEntry
+    ((xDirection a).map (Int.castRingHom R0)) ((yDirection b).map (Int.castRingHom R0))
+    e.1 e.2.1 e.2.2 = (Int.castRingHom R0)
+      (strassenSquareInt.polarizedEntry (xDirection a) (yDirection b) e.1 e.2.1 e.2.2)
+  rw [← CharThree.polarizedEntry_map]
 
 /-- No nonmixed or diagonal terms remain in the actual lifted quadratic. -/
 theorem fullFrameQuadric_mixed (ell : Fin 54) : fullFrameQuadric ell =
@@ -378,7 +412,8 @@ theorem fullFrameQuadric_mixed (ell : Fin 54) : fullFrameQuadric ell =
   have hlt : xFrameIndex a < yFrameIndex b := by
     show (xFrameIndex a).val < (yFrameIndex b).val
     simp only [xFrameIndex,yFrameIndex]; omega
-  rw [F, if_pos hlt, liftPolar_mixed]
+  dsimp only [F]
+  rw [if_pos hlt, liftPolar_mixed]
 
 end IntegralResidual
 

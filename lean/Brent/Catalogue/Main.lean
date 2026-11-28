@@ -16,10 +16,53 @@ namespace Brent.Catalogue
 theorem pointOK_all (p : Fin 14236) : pointOK p.val = true := by
   simpa using (rangeOK_spec 0 14236).1 all_points p.val p.isLt
 
+/-- Count only the exception list, not all 14,236 catalogue indices. -/
+private theorem bad87_lt (n : ℕ) (hn : n ∈ bad87) : n < 14236 := by
+  have h : bad87.all (fun m => decide (m < 14236)) = true := by decide
+  exact of_decide_eq_true (List.all_eq_true.mp h n hn)
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-theorem card_bad : (Finset.univ.filter fun p : Fin 14236 => p.val ∈ bad87).card = 87 := by
+private theorem card_bad_list : bad87.toFinset.card = 87 := by
   decide +kernel
+
+/-- The value map bijects the exceptional indices with the exception list. -/
+theorem card_bad : (Finset.univ.filter fun p : Fin 14236 => p.val ∈ bad87).card = 87 := by
+  calc
+    _ = bad87.toFinset.card := by
+      refine Finset.card_bij (fun (p : Fin 14236) _ => p.val) ?_ ?_ ?_
+      · intro p hp
+        exact List.mem_toFinset.mpr (Finset.mem_filter.mp hp).2
+      · intro p hp q hq hpq
+        exact Fin.ext hpq
+      · intro n hn
+        have hm : n ∈ bad87 := List.mem_toFinset.mp hn
+        exact ⟨⟨n, bad87_lt n hm⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hm⟩, rfl⟩
+    _ = 87 := card_bad_list
+
+/-- Predicate extensionality at an abstract finite type avoids unfolding the
+concrete catalogue or rank computations during cardinality transport. -/
+private theorem filter_card_congr {α : Type*} (s : Finset α) (P Q : α → Prop)
+    [DecidablePred P] [DecidablePred Q] (h : ∀ x, P x ↔ Q x) :
+    (s.filter P).card = (s.filter Q).card := by
+  have hs : s.filter P = s.filter Q := by
+    apply Finset.ext
+    intro x
+    simp only [Finset.mem_filter, h x]
+  exact congrArg Finset.card hs
+
+private theorem filter_card_complement {α : Type*} [DecidableEq α]
+    (s : Finset α) (P : α → Prop) [DecidablePred P] :
+    (s.filter fun x => ¬ P x).card = s.card - (s.filter P).card := by
+  rw [Finset.filter_not, Finset.card_sdiff_of_subset (Finset.filter_subset _ _)]
+
+private theorem card_good :
+    (Finset.univ.filter fun p : Fin 14236 => p.val ∉ bad87).card = 14149 := by
+  calc
+    _ = (Finset.univ : Finset (Fin 14236)).card -
+        (Finset.univ.filter fun p : Fin 14236 => p.val ∈ bad87).card :=
+      filter_card_complement Finset.univ (fun p : Fin 14236 => p.val ∈ bad87)
+    _ = 14149 := by rw [card_bad, Finset.card_univ, Fintype.card_fin]
 
 theorem neg2_not_bad : 2445 ∉ bad87 ∧ 5969 ∉ bad87 := by decide
 
@@ -39,12 +82,12 @@ theorem census (K : Type) [Field K]
     (open Classical in (Finset.univ.filter fun p => profile K p = fullProfile ∧ ¬ AnchorTest K p)
       = {2445, 5969}) := by
   classical
-  have hnot : (Finset.univ.filter fun p : Fin 14236 => p.val ∉ bad87).card = 14149 := by
-    rw [Finset.filter_not, Finset.card_sdiff (Finset.filter_subset _ _), card_bad,
-      Finset.card_univ, Fintype.card_fin]
-  refine ⟨?_, fun p => by rw [hfull, hrb], ?_, ?_⟩
-  · rw [← hnot]; congr 1; ext p; simp [hfull]
-  · rw [← card_bad]; congr 1; ext p; simp [hrb]
+  refine ⟨?_, fun p => (hfull p).trans (hrb p).symm, ?_, ?_⟩
+  · exact (filter_card_congr (Finset.univ : Finset (Fin 14236))
+      (fun p => profile K p = fullProfile) (fun p => p.val ∉ bad87) hfull).trans card_good
+  · exact (filter_card_congr (Finset.univ : Finset (Fin 14236))
+      (fun p => ¬ RankBounds K p) (fun p => p.val ∈ bad87)
+      (fun p => by simp only [hrb p, not_not])).trans card_bad
   · ext p
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, hfull, Finset.mem_insert,
       Finset.mem_singleton]

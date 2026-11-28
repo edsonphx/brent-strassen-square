@@ -197,6 +197,8 @@ theorem anchor_excluded :
   let h := facts_allFields K hK
   (census K h.1 h.2.1 h.2.2.1 h.2.2.2).2.2.2
 
+open Classical in
+set_option maxRecDepth 10000 in
 /-- Paper lines 704–705: "all 14,147 points that pass both tests have the full profile". -/
 theorem card_pass_both :
     (Finset.univ.filter fun p => RankBounds K p ∧ AnchorTest K p).card = 14147 := by
@@ -209,14 +211,21 @@ theorem card_pass_both :
     ext p
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union,
       fullProfile_iff_rankBounds K hK p]
-    tauto
+    constructor
+    · intro hp
+      by_cases hA : AnchorTest K p
+      · exact Or.inl ⟨hp, hA⟩
+      · exact Or.inr ⟨hp, hA⟩
+    · rintro (hp | hp)
+      · exact hp.1
+      · exact hp.1
   have hdisj : Disjoint (Finset.univ.filter fun p => RankBounds K p ∧ AnchorTest K p)
       (Finset.univ.filter fun p => profile K p = fullProfile ∧ ¬ AnchorTest K p) := by
-    rw [Finset.disjoint_filter]
-    intro p _ h h'
-    exact h'.2 h.2
-  rw [hsplit, Finset.card_union_of_disjoint hdisj, h2] at h1
-  simp at h1
+    rw [Finset.disjoint_left]
+    intro p hp hp'
+    exact (Finset.mem_filter.mp hp').2.2 (Finset.mem_filter.mp hp).2.2
+  have htwo : ({2445, 5969} : Finset (Fin 14236)).card = 2 := by decide
+  rw [hsplit, Finset.card_union_of_disjoint hdisj, h2, htwo] at h1
   omega
 
 end AllFields

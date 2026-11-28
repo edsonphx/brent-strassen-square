@@ -31,6 +31,7 @@ open scoped BigOperators
 namespace Brent.CM.LiftedQuadrics
 
 open Brent Brent.QuadraticData Brent.Groebner.Paper Brent.Z3 Brent.CM.LiftInstance
+open RingTheory.Sequence
 
 /-- **The lifted quadric** attached to rows `λ̃ : Fin 54 → Fin 4096 → R₀`:
 `q̃ℓ = Σ_{i,j} (Σ_e M_{ij}(e) λ̃ℓ(e)) xᵢ yⱼ`. -/
@@ -39,6 +40,7 @@ noncomputable def qtOf (lam : Fin 54 → Fin 4096 → R0) (ell : Fin 54) :
   ∑ i, ∑ j, MvPolynomial.monomial (e i j)
     (∑ x : EquationIndex SquareVertex, (mixedEntry i j x : R0) * lam ell (squareEquationNumber x))
 
+set_option maxRecDepth 10000 in
 /-- **Reduction of the lifted quadrics.** If the rows reduce to the certified covectors, the
 lifted quadrics reduce to the certified `qℓ`. -/
 theorem map_qtOf {lam : Fin 54 → Fin 4096 → R0}
@@ -49,7 +51,7 @@ theorem map_qtOf {lam : Fin 54 → Fin 4096 → R0}
   rw [map_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [MvPolynomial.map_monomial, projectedMixed, map_sum]
-  congr 1
+  apply congrArg (MvPolynomial.monomial (e i j))
   refine Finset.sum_congr rfl fun x _ => ?_
   rw [map_mul, map_intCast, hlam]
 

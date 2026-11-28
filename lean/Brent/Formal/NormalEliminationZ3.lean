@@ -104,28 +104,32 @@ variable {R : Type} [CommRing R] [Nontrivial R]
 constant term is proved to vanish, not assumed. -/
 theorem exists_centered_inverse (a : V → MvPowerSeries V R)
     (ha : ∀ x, constantCoeff (a x) = 0)
-    (hbij : Function.Bijective (subst a)) :
+    (hbij : Function.Bijective (subst (R := R) a)) :
     ∃ b : V → MvPowerSeries V R,
       (∀ x, constantCoeff (b x) = 0) ∧
-      (∀ x, subst a (b x) = X x) ∧ (∀ x, subst b (a x) = X x) := by
+      (∀ x, subst (R := R) a (b x) = X x) ∧
+      (∀ x, subst (R := R) b (a x) = X x) := by
   classical
   have hsa := hasSubst_of_constantCoeff_zero ha
   choose b hb using fun x : V => hbij.2 (X x)
+  let F : MvPowerSeries V R →ₐ[R] MvPowerSeries V R := substAlgHom hsa
+  have hF (x : V) : F (b x) = X x := by
+    simpa only [F, substAlgHom_apply] using hb x
+  have hC (r : R) : F (C r) = C r := by
+    simpa [MvPowerSeries.algebraMap_apply] using F.commutes r
   have hb0 (x : V) : constantCoeff (b x) = 0 := by
     have hz : constantCoeff (b x - C (constantCoeff (b x))) = 0 := by simp
-    have h := constantCoeff_subst_eq_zero hsa ha hz
-    have hC (r : R) : substAlgHom hsa (C r) = C r := by
-      have hh := (substAlgHom hsa).commutes r
-      rw [algebraMap_apply, algebraMap_apply] at hh
-      exact hh
-    rw [← substAlgHom_apply hsa, map_sub, substAlgHom_apply hsa, hb x,
-      hC, map_sub, constantCoeff_X, constantCoeff_C, zero_sub, neg_eq_zero] at h
+    have h : constantCoeff (F (b x - C (constantCoeff (b x)))) = 0 := by
+      simpa only [F, substAlgHom_apply] using
+        (constantCoeff_subst_eq_zero hsa ha hz)
+    rw [map_sub, hF, hC, map_sub, constantCoeff_X, constantCoeff_C,
+      zero_sub, neg_eq_zero] at h
     exact h
   refine ⟨b, hb0, hb, fun x => hbij.1 ?_⟩
   rw [subst_comp_subst_apply (hasSubst_of_constantCoeff_zero hb0) hsa]
   change subst (fun i => subst a (b i)) (a x) = subst a (X x)
-  rw [show (fun i => subst a (b i)) = X from funext hb, subst_self, id,
-    subst_X hsa]
+  rw [show (fun i => subst a (b i)) = (X : V → MvPowerSeries V R) from funext hb]
+  simp only [subst_self, id_eq, subst_X hsa]
 
 end InverseTuple
 
@@ -165,28 +169,30 @@ theorem normal_elimination_for_minor {n : ℕ} (col : Fin n → V)
           (MvPowerSeries.map rho3 (b x)) = X x) ∧
       (∀ x, subst (fun i => MvPowerSeries.map rho3 (b i))
           (newCoord (strassenSquare (ZMod 3)) col hcol eqn x) = X x) ∧
-      (∀ j, subst (killNormal col) (subst b (eqAt (strassenSquare R0) (eqn j))) = 0) ∧
+      (∀ j, subst (killNormal (R := R0) col) (subst b (eqAt (strassenSquare R0) (eqn j))) = 0) ∧
       (∀ e : E, MvPowerSeries.map rho3
-        (subst (killNormal col) (subst b (eqAt (strassenSquare R0) e))) =
-        subst (killNormal col) (subst (fun i => MvPowerSeries.map rho3 (b i))
+        (subst (killNormal (R := R0) col) (subst b (eqAt (strassenSquare R0) e))) =
+        subst (killNormal (R := ZMod 3) col) (subst (fun i => MvPowerSeries.map rho3 (b i))
           (eqAt (strassenSquare (ZMod 3)) e))) := by
   let a := newCoord (strassenSquare R0) col hcol eqn
   have ha := constantCoeff_newCoord _ (strassenSquare_solves R0) col hcol eqn
   have hbij := newCoord_bijective_of_unit _ (strassenSquare_solves R0) col hcol eqn hu
   obtain ⟨b, hb, hab, hba⟩ := exists_centered_inverse a ha hbij
   obtain ⟨hmba, hmab⟩ := inverse_tuple_baseChange rho3 a b ha hb hba hab
-  have hmap : (fun x => MvPowerSeries.map rho3 (a x)) =
-      newCoord (strassenSquare (ZMod 3)) col hcol eqn :=
-    funext (map_newCoord col hcol eqn)
-  rw [hmap] at hmba hmab
-  refine ⟨b, hb, hab, hba, hmab, hmba, ?_, ?_⟩
+  have hmba' (x : V) : subst (fun j => MvPowerSeries.map rho3 (b j))
+      (newCoord (strassenSquare (ZMod 3)) col hcol eqn x) = X x := by
+    simpa only [a, map_newCoord] using hmba x
+  have hmab' (x : V) : subst (newCoord (strassenSquare (ZMod 3)) col hcol eqn)
+      (MvPowerSeries.map rho3 (b x)) = X x := by
+    simpa only [a, map_newCoord] using hmab x
+  refine ⟨b, hb, hab, hba, hmab', hmba', ?_, ?_⟩
   · intro j
     rw [← newCoord_col (strassenSquare R0) col hcol eqn j, hba (col j),
-      subst_X (hasSubst_of_constantCoeff_zero (centered_killNormal col))]
+      subst_X (hasSubst_of_constantCoeff_zero (centered_killNormal (R := R0) col))]
     classical
     simp [killNormal, Set.mem_range_self]
   · intro e
-    rw [map_subst_centered rho3 (centered_killNormal col),
+    rw [map_subst_centered rho3 (centered_killNormal (R := R0) col),
       map_subst_centered rho3 hb, map_eqAt_square]
     rw [show (fun i => MvPowerSeries.map rho3 (killNormal (R := R0) col i)) =
       killNormal (R := ZMod 3) col from funext (map_killNormal col)]
@@ -212,10 +218,10 @@ theorem normal_elimination_exists :
           (MvPowerSeries.map rho3 (b x)) = X x) ∧
       (∀ x, subst (fun i => MvPowerSeries.map rho3 (b i))
           (newCoord (strassenSquare (ZMod 3)) col hcol eqn x) = X x) ∧
-      (∀ j, subst (killNormal col) (subst b (eqAt (strassenSquare R0) (eqn j))) = 0) ∧
+      (∀ j, subst (killNormal (R := R0) col) (subst b (eqAt (strassenSquare R0) (eqn j))) = 0) ∧
       (∀ e : E, MvPowerSeries.map rho3
-        (subst (killNormal col) (subst b (eqAt (strassenSquare R0) e))) =
-        subst (killNormal col) (subst (fun i => MvPowerSeries.map rho3 (b i))
+        (subst (killNormal (R := R0) col) (subst b (eqAt (strassenSquare R0) e))) =
+        subst (killNormal (R := ZMod 3) col) (subst (fun i => MvPowerSeries.map rho3 (b i))
           (eqAt (strassenSquare (ZMod 3)) e))) := by
   obtain ⟨col, eqn, hc, he, hu⟩ := exists_unit_minor
   obtain ⟨b, hb⟩ := normal_elimination_for_minor col hc eqn hu

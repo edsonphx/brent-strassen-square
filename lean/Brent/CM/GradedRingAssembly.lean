@@ -43,9 +43,13 @@ noncomputable def mk (i : ℕ) (a : P.term i) : Piece P i := Submodule.Quotient.
 noncomputable def representative (i j : ℕ) :
     P.term i →ₗ[A] P.term j →ₗ[A] Piece P (i+j) where
   toFun a := (relation P (i+j)).mkQ.comp
-    { toFun := fun b => ⟨a.val*b.val, P.term_mul a.property b.property⟩
-      map_add' := fun b c => Subtype.ext (mul_add a.val b.val c.val)
-      map_smul' := fun r b => Subtype.ext (by simp [smul_eq_mul, mul_left_comm]) }
+    ({ toFun := fun b => ⟨a.val*b.val, P.term_mul a.property b.property⟩
+       map_add' := fun b c => Subtype.ext (mul_add a.val b.val c.val)
+       map_smul' := by
+         intro r b
+         apply Subtype.ext
+         change a.val * (r * b.val) = r * (a.val * b.val)
+         exact mul_left_comm a.val r b.val } : P.term j →ₗ[A] P.term (i+j))
   map_add' := by
     intro a b
     apply LinearMap.ext
@@ -77,15 +81,22 @@ noncomputable def product (i j : ℕ) :
       apply LinearMap.mem_ker.mpr
       apply LinearMap.ext
       intro b
-      rw [LinearMap.zero_apply, representative_apply, mk, Submodule.Quotient.mk_eq_zero]
+      rw [LinearMap.zero_apply, representative_apply]
+      change (Submodule.Quotient.mk (p := relation P (i+j))
+        ⟨a.val*b.val, P.term_mul a.property b.property⟩ :
+          P.term (i+j) ⧸ relation P (i+j)) = 0
+      rw [Submodule.Quotient.mk_eq_zero]
       exact P.rel_mul (show a.val ∈ P.rel i from ha) b.property)
     (by
       intro b hb
       apply LinearMap.mem_ker.mpr
       apply LinearMap.ext
       intro a
-      rw [LinearMap.zero_apply, LinearMap.flip_apply, representative_apply, mk,
-        Submodule.Quotient.mk_eq_zero]
+      rw [LinearMap.zero_apply, LinearMap.flip_apply, representative_apply]
+      change (Submodule.Quotient.mk (p := relation P (i+j))
+        ⟨a.val*b.val, P.term_mul a.property b.property⟩ :
+          P.term (i+j) ⧸ relation P (i+j)) = 0
+      rw [Submodule.Quotient.mk_eq_zero]
       change a.val*b.val ∈ P.rel (i+j)
       simpa only [mul_comm a.val b.val, Nat.add_comm i j] using
         P.rel_mul (show b.val ∈ P.rel j from hb) a.property)
@@ -93,12 +104,15 @@ noncomputable def product (i j : ℕ) :
 @[simp] theorem product_mk (i j : ℕ) (a : P.term i) (b : P.term j) :
     product P i j (mk P i a) (mk P j b) =
       mk P (i+j) ⟨a.val*b.val, P.term_mul a.property b.property⟩ := by
-  simp only [product, mk, LinearMap.liftQ₂_mk, ← Submodule.mkQ_apply] <;> rfl
+  unfold product
+  change ((representative P i j).liftQ₂ (relation P i) (relation P j) _ _)
+    (Submodule.Quotient.mk a) (Submodule.Quotient.mk b) = _
+  rw [LinearMap.liftQ₂_mk] <;> exact representative_apply P i j a b
 
 /-- Induction on actual homogeneous classes. -/
 @[elab_as_elim] theorem piece_induction {i : ℕ} {C : Piece P i → Prop}
     (x : Piece P i) (h : ∀ a : P.term i, C (mk P i a)) : C x :=
-  Submodule.Quotient.induction_on x h
+  Submodule.Quotient.induction_on (relation P i) x h
 
 noncomputable def constRep (a : A) : P.term 0 := ⟨a, by rw [P.zero_eq_top]; trivial⟩
 noncomputable def constant (a : A) : Piece P 0 := mk P 0 (constRep P a)
@@ -110,14 +124,33 @@ theorem sigma_mk_eq {i j : ℕ} (h : i = j) (a : P.term i) (b : P.term j)
   subst j
   rw [show a = b from Subtype.ext hab]
 
+-- Supply the graded multiplication and unit separately, so that the
+-- default graded power recursion has the instances it needs.
+@[reducible] noncomputable def pieceGMul : GradedMonoid.GMul (Piece P) where
+  mul := fun {i j} a b => product P i j a b
+
+@[reducible] noncomputable def pieceGOne : GradedMonoid.GOne (Piece P) where
+  one := constant P 1
+
+attribute [local instance] pieceGMul pieceGOne
+
 /-- The graded commutative ring laws follow directly from the ring laws in A. -/
 noncomputable instance : DirectSum.GCommRing (Piece P) where
-  mul := fun {i j} => product P i j
+  mul := fun {i j} a b => product P i j a b
   one := constant P 1
+  gnpow := GradedMonoid.GMonoid.gnpowRec
+  gnpow_zero' := GradedMonoid.GMonoid.gnpowRec_zero
+  gnpow_succ' := GradedMonoid.GMonoid.gnpowRec_succ
   mul_zero := fun a => map_zero (product P _ _ a)
-  zero_mul := fun b => by rw [map_zero] <;> rfl
+  zero_mul := by
+    intro i j b
+    change product P i j 0 b = 0
+    rw [map_zero] <;> rfl
   mul_add := fun a b c => map_add (product P _ _ a) b c
-  add_mul := fun a b c => by rw [map_add] <;> rfl
+  add_mul := by
+    intro i j a b c
+    change product P i j (a+b) c = product P i j a c + product P i j b c
+    rw [map_add] <;> rfl
   one_mul := by
     rintro ⟨i,a⟩
     induction a using piece_induction P with
@@ -173,7 +206,10 @@ noncomputable instance : DirectSum.GCommRing (Piece P) where
     rw [← map_add]
     exact congrArg ((relation P 0).mkQ) (Subtype.ext (Nat.cast_succ n))
   intCast := fun z => constant P (z : A)
-  intCast_ofNat := by intro n; rfl
+  intCast_ofNat := by
+    intro n
+    change constant P ((n : ℤ) : A) = constant P (n : A)
+    rw [Int.cast_natCast]
   intCast_negSucc_ofNat := by
     intro n
     change (relation P 0).mkQ (constRep P (Int.negSucc n : A)) =
@@ -221,19 +257,24 @@ noncomputable def target (J : Ideal A) : Presentation A where
     have h := filt_mul_mem J ha hb
     rwa [show i+1+j = i+j+1 by omega] at h
 
-variable (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
-  (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ)
+-- Bind the regularity hypotheses explicitly in each declaration.
 
-noncomputable def pieceEquiv (n : ℕ) :
+noncomputable def pieceEquiv
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (n : ℕ) :
     Piece (source f d s) n ≃ₗ[A] Piece (target (firstIdeal f s)) n :=
   lemma41_gradedPieceEquiv f d hf hreg s n
 
-theorem pieceEquiv_mk (n : ℕ) (a : (source f d s).term n) :
+theorem pieceEquiv_mk
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (n : ℕ) (a : (source f d s).term n) :
     pieceEquiv f d hf hreg s n (mk (source f d s) n a) =
       mk (target (firstIdeal f s)) n ⟨a.val, Ideal.mem_sup_right a.property⟩ := rfl
 
 /-- The canonical equivalence preserves multiplication of arbitrary classes. -/
-theorem pieceEquiv_mul (i j : ℕ) (a : Piece (source f d s) i) (b : Piece (source f d s) j) :
+theorem pieceEquiv_mul
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (i j : ℕ) (a : Piece (source f d s) i) (b : Piece (source f d s) j) :
     pieceEquiv f d hf hreg s (i+j) (product (source f d s) i j a b) =
       product (target (firstIdeal f s)) i j (pieceEquiv f d hf hreg s i a)
         (pieceEquiv f d hf hreg s j b) := by
@@ -241,84 +282,125 @@ theorem pieceEquiv_mul (i j : ℕ) (a : Piece (source f d s) i) (b : Piece (sour
   | h a =>
     induction b using piece_induction (source f d s) with
     | h b =>
-      simp only [product_mk, pieceEquiv_mk] <;> rfl
+      rw [product_mk (source f d s) i j a b,
+        pieceEquiv_mk f d hf hreg s (i+j),
+        pieceEquiv_mk f d hf hreg s i a,
+        pieceEquiv_mk f d hf hreg s j b,
+        product_mk (target (firstIdeal f s)) i j] <;> rfl
 
-noncomputable def forward :
+private theorem pieceEquiv_constant
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (a : A) :
+    pieceEquiv f d hf hreg s 0 (constant (source f d s) a) =
+      constant (target (firstIdeal f s)) a := by
+  unfold constant
+  exact pieceEquiv_mk f d hf hreg s 0 (constRep (source f d s) a)
+
+noncomputable def forward
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) :
     (⨁ n, Piece (source f d s) n) →+* (⨁ n, Piece (target (firstIdeal f s)) n) :=
-  DirectSum.toSemiring
-    (fun n => (DirectSum.of _ n).comp (pieceEquiv f d hf hreg s n).toLinearMap.toAddMonoidHom)
-    (by rfl)
+  DirectSum.toSemiring (A := Piece (source f d s))
+    (fun n => (DirectSum.of (Piece (target (firstIdeal f s))) n).comp
+      (pieceEquiv f d hf hreg s n).toLinearMap.toAddMonoidHom)
+    (by
+      change DirectSum.of (Piece (target (firstIdeal f s))) 0
+        (pieceEquiv f d hf hreg s 0 (constant (source f d s) 1)) =
+        DirectSum.of (Piece (target (firstIdeal f s))) 0 (constant (target (firstIdeal f s)) 1)
+      rw [pieceEquiv_constant f d hf hreg s])
     (by
       intro i j a b
-      change DirectSum.of _ (i+j) (pieceEquiv f d hf hreg s (i+j)
+      change DirectSum.of (Piece (target (firstIdeal f s))) (i+j) (pieceEquiv f d hf hreg s (i+j)
         (product (source f d s) i j a b)) =
-        DirectSum.of _ i (pieceEquiv f d hf hreg s i a) *
-          DirectSum.of _ j (pieceEquiv f d hf hreg s j b)
+        DirectSum.of (Piece (target (firstIdeal f s))) i (pieceEquiv f d hf hreg s i a) *
+          DirectSum.of (Piece (target (firstIdeal f s))) j (pieceEquiv f d hf hreg s j b)
       rw [DirectSum.of_mul_of]
-      change DirectSum.of _ (i+j) (pieceEquiv f d hf hreg s (i+j)
+      change DirectSum.of (Piece (target (firstIdeal f s))) (i+j) (pieceEquiv f d hf hreg s (i+j)
         (product (source f d s) i j a b)) =
-        DirectSum.of _ (i+j) (product (target (firstIdeal f s)) i j
+        DirectSum.of (Piece (target (firstIdeal f s))) (i+j) (product (target (firstIdeal f s)) i j
           (pieceEquiv f d hf hreg s i a) (pieceEquiv f d hf hreg s j b))
-      rw [pieceEquiv_mul])
+      rw [pieceEquiv_mul f d hf hreg s])
 
-noncomputable def backward :
+noncomputable def backward
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) :
     (⨁ n, Piece (target (firstIdeal f s)) n) →+* (⨁ n, Piece (source f d s) n) :=
-  DirectSum.toSemiring
-    (fun n => (DirectSum.of _ n).comp (pieceEquiv f d hf hreg s n).symm.toLinearMap.toAddMonoidHom)
+  DirectSum.toSemiring (A := Piece (target (firstIdeal f s)))
+    (fun n => (DirectSum.of (Piece (source f d s)) n).comp
+      (pieceEquiv f d hf hreg s n).symm.toLinearMap.toAddMonoidHom)
     (by
-      change DirectSum.of _ 0 ((pieceEquiv f d hf hreg s 0).symm
-        (constant (target (firstIdeal f s)) 1)) = DirectSum.of _ 0 (constant (source f d s) 1)
-      congr 1
+      change DirectSum.of (Piece (source f d s)) 0 ((pieceEquiv f d hf hreg s 0).symm
+        (constant (target (firstIdeal f s)) 1)) = DirectSum.of (Piece (source f d s)) 0 (constant (source f d s) 1)
+      apply congrArg (DirectSum.of (Piece (source f d s)) 0)
       apply (pieceEquiv f d hf hreg s 0).injective
-      rw [LinearEquiv.apply_symm_apply]
-      rfl)
+      rw [LinearEquiv.apply_symm_apply, pieceEquiv_constant f d hf hreg s])
     (by
       intro i j a b
+      change DirectSum.of (Piece (source f d s)) (i+j)
+        ((pieceEquiv f d hf hreg s (i+j)).symm (product (target (firstIdeal f s)) i j a b)) =
+        DirectSum.of (Piece (source f d s)) i ((pieceEquiv f d hf hreg s i).symm a) *
+          DirectSum.of (Piece (source f d s)) j ((pieceEquiv f d hf hreg s j).symm b)
       rw [DirectSum.of_mul_of]
-      change DirectSum.of _ (i+j) ((pieceEquiv f d hf hreg s (i+j)).symm
+      change DirectSum.of (Piece (source f d s)) (i+j) ((pieceEquiv f d hf hreg s (i+j)).symm
         (product (target (firstIdeal f s)) i j a b)) =
-        DirectSum.of _ (i+j) (product (source f d s) i j
+        DirectSum.of (Piece (source f d s)) (i+j) (product (source f d s) i j
           ((pieceEquiv f d hf hreg s i).symm a) ((pieceEquiv f d hf hreg s j).symm b))
-      congr 1
+      apply congrArg (DirectSum.of (Piece (source f d s)) (i+j))
       apply (pieceEquiv f d hf hreg s (i+j)).injective
-      rw [LinearEquiv.apply_symm_apply, pieceEquiv_mul, LinearEquiv.apply_symm_apply,
-        LinearEquiv.apply_symm_apply])
+      simp only [LinearEquiv.apply_symm_apply, pieceEquiv_mul f d hf hreg s])
 
-@[simp] theorem forward_of (i : ℕ) (a : Piece (source f d s) i) :
-    forward f d hf hreg s (DirectSum.of _ i a) = DirectSum.of _ i (pieceEquiv f d hf hreg s i a) :=
-  DirectSum.toSemiring_of _ _ _ i a
+@[simp] theorem forward_of
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (i : ℕ) (a : Piece (source f d s) i) :
+    forward f d hf hreg s (DirectSum.of (Piece (source f d s)) i a) =
+      DirectSum.of (Piece (target (firstIdeal f s))) i (pieceEquiv f d hf hreg s i a) := by
+  unfold forward
+  rw [DirectSum.toSemiring_of] <;> rfl
 
-@[simp] theorem backward_of (i : ℕ) (a : Piece (target (firstIdeal f s)) i) :
-    backward f d hf hreg s (DirectSum.of _ i a) = DirectSum.of _ i ((pieceEquiv f d hf hreg s i).symm a) :=
-  DirectSum.toSemiring_of _ _ _ i a
+@[simp] theorem backward_of
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (i : ℕ) (a : Piece (target (firstIdeal f s)) i) :
+    backward f d hf hreg s (DirectSum.of (Piece (target (firstIdeal f s))) i a) =
+      DirectSum.of (Piece (source f d s)) i ((pieceEquiv f d hf hreg s i).symm a) := by
+  unfold backward
+  rw [DirectSum.toSemiring_of] <;> rfl
 
 /-- The full direct-sum ring equivalence, not merely a sequence of linear
 isomorphisms. Both ring multiplications were constructed independently from
 representative products. -/
-noncomputable def lemma41_ringEquiv :
+noncomputable def lemma41_ringEquiv
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) :
     (⨁ n, Piece (source f d s) n) ≃+* (⨁ n, Piece (target (firstIdeal f s)) n) := by
-  let F := forward f d hf hreg s
-  let G := backward f d hf hreg s
-  have hGF : G.comp F = RingHom.id _ := by
+  let F : (⨁ n, Piece (source f d s) n) →+* (⨁ n, Piece (target (firstIdeal f s)) n) :=
+    forward f d hf hreg s
+  let G : (⨁ n, Piece (target (firstIdeal f s)) n) →+* (⨁ n, Piece (source f d s) n) :=
+    backward f d hf hreg s
+  have hGF : G.comp F = RingHom.id (⨁ n, Piece (source f d s) n) := by
     apply DirectSum.ringHom_ext
     intro i a
-    change backward f d hf hreg s (forward f d hf hreg s (DirectSum.of _ i a)) = _
+    change backward f d hf hreg s (forward f d hf hreg s (DirectSum.of (Piece (source f d s)) i a)) = _
     simp [forward_of, backward_of]
-  have hFG : F.comp G = RingHom.id _ := by
+  have hFG : F.comp G = RingHom.id (⨁ n, Piece (target (firstIdeal f s)) n) := by
     apply DirectSum.ringHom_ext
     intro i a
-    change forward f d hf hreg s (backward f d hf hreg s (DirectSum.of _ i a)) = _
+    change forward f d hf hreg s (backward f d hf hreg s (DirectSum.of (Piece (target (firstIdeal f s))) i a)) = _
     simp [forward_of, backward_of]
-  exact { toFun := F, invFun := G,
-    left_inv := fun a => DFunLike.congr_fun hGF a,
-    right_inv := fun a => DFunLike.congr_fun hFG a,
-    map_mul' := F.map_mul, map_add' := F.map_add }
+  exact {
+    toFun := F
+    invFun := G
+    left_inv := fun a => DFunLike.congr_fun hGF a
+    right_inv := fun a => DFunLike.congr_fun hFG a
+    map_mul' := F.map_mul
+    map_add' := F.map_add }
 
 /-- The ring equivalence is graded: every homogeneous summand maps into the
 same degree, by the canonical piece equivalence. -/
-theorem lemma41_ringEquiv_of (i : ℕ) (a : Piece (source f d s) i) :
-    lemma41_ringEquiv f d hf hreg s (DirectSum.of _ i a) =
-      DirectSum.of _ i (pieceEquiv f d hf hreg s i a) :=
+theorem lemma41_ringEquiv_of
+    (f : ℕ → A) (d : ℕ → ℕ) (hf : ∀ i, f i ∈ 𝔪 ^ d i)
+    (hreg : ∀ i, InitialRegularRel 𝔪 (firstIdeal f i) (f i) (d i)) (s : ℕ) (i : ℕ) (a : Piece (source f d s) i) :
+    lemma41_ringEquiv f d hf hreg s (DirectSum.of (Piece (source f d s)) i a) =
+      DirectSum.of (Piece (target (firstIdeal f s))) i (pieceEquiv f d hf hreg s i a) :=
   forward_of f d hf hreg s i a
 
 end Lemma41

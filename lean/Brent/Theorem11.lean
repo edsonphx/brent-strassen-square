@@ -37,6 +37,16 @@ Clause map (paper → Lean):
 
 namespace Brent
 
+/-- Form the reduction using the canonical ideal quotient and ring instances
+before specializing the coefficient ring to a local-ring type synonym. -/
+noncomputable def reducedRingDimension (R : Type) [CommRing R] :=
+  ringKrullDim (R ⧸ nilradical R)
+
+theorem reducedRingDimension_eq (R : Type) [CommRing R] :
+    reducedRingDimension R = ringKrullDim R := by
+  unfold reducedRingDimension
+  rw [quotient_dimension_of_le_nilradical _ le_rfl]
+
 /-- The ring of the Hilbert function statements is the scheme local ring at `p`. -/
 theorem A_eq_squareLocalRing (k : Type) [Field k] : UpperBound.A k = SquareLocalRing k := rfl
 
@@ -49,8 +59,8 @@ theorem squareLocalDimension_eq_197 (k : Type) [Field k] (hk : CharP k 3 ∨ Cha
 
 /-- `dim_p` of the reduced Brent variety: the reduction of the local ring has the same dimension. -/
 theorem reduced_localDimension_eq_197 (k : Type) [Field k] (hk : CharP k 3 ∨ CharZero k) :
-    ringKrullDim (SquareLocalRing k ⧸ nilradical (SquareLocalRing k)) = 197 := by
-  rw [quotient_dimension_of_le_nilradical _ le_rfl]
+    reducedRingDimension (SquareLocalRing k) = 197 := by
+  rw [reducedRingDimension_eq]
   exact squareLocalDimension_eq_197 k hk
 
 /-- Both branch primes are minimal primes of the completion. -/
@@ -81,7 +91,7 @@ theorem main_theorem (k : Type) [Field k] (hk : CharP k 3 ∨ CharZero k) :
     Module.finrank k (LinearMap.ker (squareDifferential k)) = 251 ∧
     hilbertValue k (UpperBound.A k) 1 = 251 ∧
     squareLocalDimension k = 197 ∧
-    ringKrullDim (SquareLocalRing k ⧸ nilradical (SquareLocalRing k)) = 197 ∧
+    reducedRingDimension (SquareLocalRing k) = 197 ∧
     Module.finrank k (LinearMap.range (Formal.dOrbit k)) = 143 ∧
     ringKrullDim (Formal.OrbitClosure.OrbitRing k) = 143 ∧
     (Infinite k → ringKrullDim (MvPolynomial Formal.Var k ⧸

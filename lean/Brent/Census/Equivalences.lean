@@ -69,11 +69,16 @@ theorem equivalent_rescale (d : Decomposition k SquareVertex SquareSummand)
 
 /-! ### Ranks under equivalences -/
 
+theorem isUnit_smul_matrix {β : Type} [Fintype β] [DecidableEq β]
+    (c : k) (hc : c ≠ 0) (A : Matrix β β k) (hA : IsUnit A) : IsUnit (c • A) := by
+  rw [Matrix.isUnit_iff_isUnit_det, Matrix.det_smul]
+  exact ((isUnit_iff_ne_zero.mpr hc).pow _).mul ((Matrix.isUnit_iff_isUnit_det _).mp hA)
+
 theorem rank_smul_mul {β : Type} [Fintype β] [DecidableEq β] (c : k) (hc : c ≠ 0)
     (L X R : Matrix β β k) (hL : IsUnit L) (hR : IsUnit R) :
     (c • (L * X * R)).rank = X.rank := by
   rw [show c • (L * X * R) = (c • L) * X * R by rw [Matrix.smul_mul, Matrix.smul_mul]]
-  have hcL : IsUnit (c • L) := (isUnit_iff_ne_zero.mpr hc).smul hL
+  have hcL : IsUnit (c • L) := isUnit_smul_matrix c hc L hL
   rw [Matrix.rank_mul_eq_left_of_isUnit_det _ _ ((Matrix.isUnit_iff_isUnit_det _).mp hR),
     Matrix.rank_mul_eq_right_of_isUnit_det _ _ ((Matrix.isUnit_iff_isUnit_det _).mp hcL)]
 
@@ -81,19 +86,23 @@ theorem fromRows_smul_mul {β : Type} [Fintype β] [DecidableEq β] (c₁ c₂ :
     (L X Y R : Matrix β β k) :
     Matrix.fromRows (c₁ • (L * X * R)) (c₂ • (L * Y * R)) =
       Matrix.fromBlocks (c₁ • L) 0 0 (c₂ • L) * Matrix.fromRows X Y * R := by
-  rw [Matrix.mul_assoc, ← Matrix.fromRows_mul]
-  ext i j
-  cases i <;>
-    simp [Matrix.mul_apply, Fintype.sum_sum_type, Matrix.smul_mul, Matrix.mul_assoc]
+  have h (c : k) (A : Matrix β β k) :
+      c • (L * A * R) = (c • L) * A * R := by
+    rw [Matrix.smul_mul, Matrix.smul_mul]
+  rw [h c₁ X, h c₂ Y, ← Matrix.fromRows_mul]
+  apply congrArg (fun M : Matrix (β ⊕ β) β k => M * R)
+  simp only [Matrix.fromBlocks_mul_fromRows, Matrix.zero_mul, add_zero, zero_add]
 
 theorem fromCols_smul_mul {β : Type} [Fintype β] [DecidableEq β] (c₁ c₂ : k)
     (L X Y R : Matrix β β k) :
     Matrix.fromCols (c₁ • (L * X * R)) (c₂ • (L * Y * R)) =
       L * Matrix.fromCols X Y * Matrix.fromBlocks (c₁ • R) 0 0 (c₂ • R) := by
-  rw [← Matrix.mul_fromCols]
-  ext i j
-  cases j <;>
-    simp [Matrix.mul_apply, Fintype.sum_sum_type, Matrix.mul_smul, Matrix.mul_assoc]
+  have h (c : k) (A : Matrix β β k) :
+      c • (L * A * R) = L * (A * (c • R)) := by
+    rw [Matrix.mul_smul, Matrix.mul_smul, Matrix.mul_assoc]
+  rw [h c₁ X, h c₂ Y, ← Matrix.mul_fromCols, Matrix.mul_assoc]
+  apply congrArg (fun M : Matrix β (β ⊕ β) k => L * M)
+  simp only [Matrix.fromCols_mul_fromBlocks, Matrix.mul_zero, add_zero, zero_add]
 
 theorem isUnit_fromBlocks_diag {β : Type} [Fintype β] [DecidableEq β] (A D : Matrix β β k)
     (hA : IsUnit A) (hD : IsUnit D) : IsUnit (Matrix.fromBlocks A 0 0 D) := by
@@ -107,8 +116,8 @@ theorem rank_fromRows_equiv {β : Type} [Fintype β] [DecidableEq β] (c₁ c₂
   rw [fromRows_smul_mul,
     Matrix.rank_mul_eq_left_of_isUnit_det _ _ ((Matrix.isUnit_iff_isUnit_det _).mp hR),
     Matrix.rank_mul_eq_right_of_isUnit_det _ _ ((Matrix.isUnit_iff_isUnit_det _).mp
-      (isUnit_fromBlocks_diag _ _ ((isUnit_iff_ne_zero.mpr h₁).smul hL)
-        ((isUnit_iff_ne_zero.mpr h₂).smul hL)))]
+      (isUnit_fromBlocks_diag _ _ (isUnit_smul_matrix c₁ h₁ L hL)
+        (isUnit_smul_matrix c₂ h₂ L hL)))]
 
 theorem rank_fromCols_equiv {β : Type} [Fintype β] [DecidableEq β] (c₁ c₂ : k) (h₁ : c₁ ≠ 0)
     (h₂ : c₂ ≠ 0) (L X Y R : Matrix β β k) (hL : IsUnit L) (hR : IsUnit R) :
@@ -116,8 +125,8 @@ theorem rank_fromCols_equiv {β : Type} [Fintype β] [DecidableEq β] (c₁ c₂
       (Matrix.fromCols X Y).rank := by
   rw [fromCols_smul_mul,
     Matrix.rank_mul_eq_left_of_isUnit_det _ _ ((Matrix.isUnit_iff_isUnit_det _).mp
-      (isUnit_fromBlocks_diag _ _ ((isUnit_iff_ne_zero.mpr h₁).smul hR)
-        ((isUnit_iff_ne_zero.mpr h₂).smul hR))),
+      (isUnit_fromBlocks_diag _ _ (isUnit_smul_matrix c₁ h₁ R hR)
+        (isUnit_smul_matrix c₂ h₂ R hR))),
     Matrix.rank_mul_eq_right_of_isUnit_det _ _ ((Matrix.isUnit_iff_isUnit_det _).mp hL)]
 
 theorem fromRows_transpose' {β : Type} (X Y : Matrix β β k) :
@@ -261,14 +270,14 @@ theorem anchorTest_of_shape (p : Fin 14236) (σ : SquareSummand ≃ SquareSumman
     intro i hi
     refine ⟨htwo i hi, ?_⟩
     have hsub : ((Finset.univ.filter fun j : Fin 7 => j ≠ 0).map
-        ((childOf_injective left i).embedding.trans (σ.toEmbedding.trans sE.toEmbedding))) ⊆
+        ((⟨childOf left i, childOf_injective left i⟩ : Fin 7 ↪ SquareSummand).trans
+          (σ.toEmbedding.trans sE.toEmbedding))) ⊆
         children k p (sE (σ (anchorOf left i))) := by
       intro n hn
       rw [Finset.mem_map] at hn
       obtain ⟨j, hj, rfl⟩ := hn
       rw [Finset.mem_filter] at hj
-      simp only [Function.Embedding.trans_apply, Function.Injective.embedding_apply,
-        Equiv.toEmbedding_apply]
+      change sE (σ (childOf left i j)) ∈ children k p (sE (σ (anchorOf left i)))
       rw [children, Finset.mem_filter]
       have hc := childOf_ne left i j hi hj.2
       refine ⟨(hone _).2 hc, ?_⟩
@@ -278,11 +287,13 @@ theorem anchorTest_of_shape (p : Fin 14236) (σ : SquareSummand ≃ SquareSumman
     rwa [Finset.card_map, card_nonzero] at this
   refine ⟨?_, ?_⟩
   · have hsub : ((Finset.univ.filter fun i : Fin 7 => i ≠ 0).map
-        ((anchorOf_injective left).embedding.trans (σ.toEmbedding.trans sE.toEmbedding))) ⊆
+        ((⟨anchorOf left, anchorOf_injective left⟩ : Fin 7 ↪ SquareSummand).trans
+          (σ.toEmbedding.trans sE.toEmbedding))) ⊆
         (rankTwo k p).filter (Useful k p) := by
       intro n hn
       rw [Finset.mem_map] at hn
       obtain ⟨i, hi, rfl⟩ := hn
+      change sE (σ (anchorOf left i)) ∈ (rankTwo k p).filter (Useful k p)
       rw [Finset.mem_filter] at hi ⊢
       exact ⟨htwo i hi.2, huseful i hi.2⟩
     have := Finset.card_le_card hsub

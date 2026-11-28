@@ -35,6 +35,7 @@ the lifted residual equations) are such a lift is the lifted elimination, record
 namespace Brent.CM.LiftInstance
 
 open MvPolynomial RingTheory.Sequence
+open scoped Pointwise
 
 /-! ### `qᵢ` weakly regular over `𝔽₃` -/
 
@@ -45,12 +46,14 @@ variable {K : Type*} [CommRing K] {n : ℕ} (g : Fin n → K)
 theorem ofList_take_ofFn (i : ℕ) :
     Ideal.ofList ((List.ofFn g).take i) =
       Ideal.span (Set.range fun j : {j : Fin n // (j : ℕ) < i} => g j) := by
-  congr 1
-  ext r
+  change Ideal.span {r : K | r ∈ (List.ofFn g).take i} = _
+  apply congrArg (Ideal.span : Set K → Ideal K)
+  apply Set.ext
+  intro r
   simp only [Set.mem_setOf_eq, Set.mem_range, List.mem_take_iff_getElem, List.length_ofFn]
   constructor
   · rintro ⟨j, hj, rfl⟩
-    refine ⟨⟨⟨j, by omega⟩, by simp; omega⟩, ?_⟩
+    refine ⟨⟨⟨j, by omega⟩, by change j < i; omega⟩, ?_⟩
     rw [List.getElem_ofFn]
   · rintro ⟨⟨j, hj⟩, rfl⟩
     refine ⟨j, by omega, ?_⟩
@@ -73,12 +76,15 @@ theorem isWeaklyRegular_of_mem
   intro a b hab
   obtain ⟨a, rfl⟩ := Submodule.mkQ_surjective _ a
   obtain ⟨b, rfl⟩ := Submodule.mkQ_surjective _ b
+  change g ⟨i, hi⟩ • I.mkQ a = g ⟨i, hi⟩ • I.mkQ b at hab
   rw [← map_smul, ← map_smul, Submodule.mkQ_apply, Submodule.mkQ_apply, Submodule.Quotient.eq,
     smul_eq_mul, smul_eq_mul] at hab
   rw [Submodule.mkQ_apply, Submodule.mkQ_apply, Submodule.Quotient.eq]
   have hmem : g ⟨i, hi⟩ * (a - b) ∈ I := by
     rw [mul_sub]
     exact hab
+  change g ⟨i, hi⟩ * (a - b) ∈ Ideal.ofList ((List.ofFn g).take i) at hmem
+  change a - b ∈ Ideal.ofList ((List.ofFn g).take i)
   rw [ofList_take_ofFn] at hmem ⊢
   exact hreg ⟨i, hi⟩ (a - b) hmem
 
@@ -134,7 +140,9 @@ theorem cons_regular_lift (qt : List (P R σ))
   have hCt : (C t : P R σ) ≠ 0 := by rwa [Ne, MvPolynomial.C_eq_zero]
   have hreg : IsSMulRegular (P R σ) (C t : P R σ) := fun a b h => mul_left_cancel₀ hCt h
   refine IsWeaklyRegular.cons hreg ?_
-  rw [(quotEquiv ρ hρ ht).isWeaklyRegular_congr]
+  let e : QuotSMulTop (C t : P R σ) (P R σ) ≃ₗ[P R σ] MvPolynomial σ k :=
+    quotEquiv (σ := σ) ρ hρ ht
+  rw [e.isWeaklyRegular_congr]
   rw [← isWeaklyRegular_map_algebraMap_iff (S := MvPolynomial σ k) (M := MvPolynomial σ k) qt]
   exact hq
 
@@ -213,7 +221,8 @@ open Brent.Z3 in
 theorem three_ne_zero_R0 : (3 : R0) ≠ 0 := by
   intro h
   have hinj : Function.Injective (algebraMap ℤ R0) :=
-    IsLocalization.injective R0 (Ideal.primeCompl_le_nonZeroDivisors _)
+    IsLocalization.injective (M := (Ideal.span {(3 : ℤ)}).primeCompl) R0
+      (Ideal.primeCompl_le_nonZeroDivisors _)
   have : algebraMap ℤ R0 3 = algebraMap ℤ R0 0 := by rw [map_ofNat, map_zero, h]
   exact absurd (hinj this) (by norm_num)
 
@@ -245,6 +254,7 @@ theorem ker_rho3 : RingHom.ker rho3 = Ideal.span {(3 : R0)} := by
     rw [map_mul, hx, zero_mul, rho3_algebraMap] at h1
     obtain ⟨b, rfl⟩ : (3 : ℤ) ∣ a := (ZMod.intCast_zmod_eq_zero_iff_dvd a 3).mp (by
       exact_mod_cast h1.symm)
+    change IsLocalization.mk' R0 (3 * b) s ∈ Ideal.span {(3 : R0)}
     rw [← IsLocalization.mul_mk'_eq_mk'_of_mul]
     refine Ideal.mul_mem_right _ _ ?_
     rw [map_ofNat]

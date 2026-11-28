@@ -1,3 +1,4 @@
+import Mathlib.Algebra.Field.ZMod
 import Brent.BranchTangents
 import Brent.KernelCheck.SquareJacobianRank
 import Brent.EmbeddingDimension
@@ -85,9 +86,14 @@ theorem inKer_iff (v : V → K) : InKer K v ↔ v ∈ LinearMap.ker (squareDiffe
 
 theorem frame_independent_field : LinearIndependent K (fR K) := by
   apply LinearIndependent.of_comp (LinearMap.funLeft K K squareVariableNumber.symm)
-  convert frameVec_independent K using 1
+  have independent : LinearIndependent K (fun i => SparseRow.decode (K := K)
+      (Fin.val : Fin 2352 → Nat) (frame i)) := by
+    apply linearIndependent_iff_card_eq_finrank_span.mpr
+    exact (Fintype.card_fin 251).trans (archived_frame_rank K).symm
+  convert independent using 1
   funext i j
-  simp [LinearMap.funLeft_apply, fR, fInt, frameVec, SparseRow.decode]
+  change (fInt i (squareVariableNumber.symm j) : K) = _
+  simp [fInt, SparseRow.decode]
 
 /-- Over every field the frame spans the kernel of `J`. -/
 theorem kernel_span_field (v : V → K) (hv : InKer K v) :
@@ -165,8 +171,8 @@ theorem span_of_unit_minor (S : Fin 251 → V) (g : Fin 251 → Fin 251)
     exact (RingHom.map_mulVec ι W _ a).symm
   -- `W.map ι` is invertible, so the two coefficient vectors agree over `K`.
   have coeff : ι ∘ (W⁻¹ *ᵥ vS) = fun b => cK (σ b) := by
-    have h1 := congrArg (fun z => (W.map ι)⁻¹ *ᵥ z) (hWK'.trans hWK.symm)
-    simpa only [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ WK, Matrix.one_mulVec] using h1
+    exact Matrix.mulVec_injective_of_isUnit ((Matrix.isUnit_iff_isUnit_det _).mpr WK)
+      (hWK'.trans hWK.symm)
   -- Conclude coordinatewise, using injectivity of `ι`.
   funext x
   apply hι
@@ -266,8 +272,8 @@ def kerZ3 : Submodule R0 (V → R0) where
       _ = 0 := by rw [h, mul_zero]
 
 /-- The kernel over `R₀` is free, with the frozen frame as a basis. -/
-noncomputable def kernelBasisZ3 : Basis (Fin 251) R0 kerZ3 :=
-  Basis.mk (v := fun i => ⟨fR R0 i, frame_inKer R0 i⟩)
+noncomputable def kernelBasisZ3 : Module.Basis (Fin 251) R0 kerZ3 :=
+  Module.Basis.mk (v := fun i => ⟨fR R0 i, frame_inKer R0 i⟩)
     (LinearIndependent.of_comp kerZ3.subtype kernel_basis_Z3.1)
     (by
       rintro ⟨v, hv⟩ -
@@ -295,7 +301,10 @@ theorem kernel_retract_Z3 : ∃ P : (V → R0) →ₗ[R0] (V → R0),
         simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.smul_sum, mul_smul] }
   refine ⟨L3 ∘ₗ Matrix.mulVecLin ((minorInt S g).map (Int.cast : ℤ → R0))⁻¹ ∘ₗ
     LinearMap.funLeft R0 R0 S, fun v => ?_, fun v hv => ?_⟩
-  · exact Submodule.sum_mem _ fun b _ => Submodule.smul_mem _ _ (frame_inKer R0 (g b))
+  · change (∑ b, (((minorInt S g).map (Int.cast : ℤ → R0))⁻¹ *ᵥ (fun a => v (S a))) b • fR R0 (g b)) ∈ kerZ3
+    apply Submodule.sum_mem kerZ3
+    intro b _
+    exact kerZ3.smul_mem _ (frame_inKer R0 (g b))
   · exact span_of_unit_minor R0 S g hS v hv
 
 /-- Lines 516–517: every kernel vector over `𝔽₃` lifts to an integral kernel vector, and hence to

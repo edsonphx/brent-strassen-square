@@ -69,8 +69,8 @@ theorem rank_catMode (p : Fin 14236) (s : SquareSummand) (m : Mode) :
   · rfl
   · rfl
   · show ((factor p (sE s) 2).transpose.map (Int.cast : ℤ → k)).rank = rk k p (sE s) 2
-    rw [← Matrix.transpose_map, Matrix.rank_transpose]
-    rfl
+    change ((factor p (sE s) 2).map (Int.cast : ℤ → k)).transpose.rank = _
+    exact Matrix.rank_transpose _
 
 theorem rank_modeMat_catPoint (p : Fin 14236) (s : SquareSummand) (m : Mode) :
     (modeMat (catPoint k p) s m).rank = rk k p (sE s) (mE m) := by
@@ -177,7 +177,8 @@ theorem rank_fromCols_reindex (A B : Matrix (Fin 4) (Fin 4) ℤ) :
 
 theorem rank_map_transpose (A : Matrix (Fin 4) (Fin 4) ℤ) :
     (A.transpose.map (Int.cast : ℤ → k)).rank = (A.map (Int.cast : ℤ → k)).rank := by
-  rw [← Matrix.transpose_map, Matrix.rank_transpose]
+  change (A.map (Int.cast : ℤ → k)).transpose.rank = _
+  exact Matrix.rank_transpose _
 
 /-- From stacked-rank equalities in our convention to `CanAnchor` in the catalogue's. -/
 theorem canAnchor_of_stack (p : Fin 14236) (t a : SquareSummand)
@@ -198,10 +199,11 @@ theorem canAnchor_of_stack (p : Fin 14236) (t a : SquareSummand)
   · exact ⟨hu.1, by rw [rank_map_transpose]; exact hu.2⟩
   · exact ⟨hv.1, by rw [rank_map_transpose]; exact hv.2⟩
   · refine ⟨?_, ?_⟩
-    · have := hw.2
-      simp only [Matrix.transpose_transpose] at this
-      rw [this, rank_map_transpose]
-    · rw [rank_map_transpose]
+    · change ((stack (factor p (sE t) 2) (factor p (sE a) 2)).map
+          (Int.cast : ℤ → k)).rank = ((factor p (sE a) 2).map (Int.cast : ℤ → k)).rank
+      simpa only [Matrix.transpose_transpose, rank_map_transpose] using hw.2
+    · change ((stack (factor p (sE t) 2).transpose (factor p (sE a) 2).transpose).map
+          (Int.cast : ℤ → k)).rank = ((factor p (sE a) 2).transpose.map (Int.cast : ℤ → k)).rank
       exact hw.1
 
 /-! ### The anchor test at full-profile closure points -/
@@ -307,14 +309,14 @@ theorem anchorTest_of_mem (p : Fin 14236) (left : Bool)
     intro i hi
     refine ⟨htwo i hi, ?_⟩
     have hsub : ((Finset.univ.filter fun j : Fin 7 => j ≠ 0).map
-        ((childOf_injective left i).embedding.trans sE.toEmbedding)) ⊆
+        ((⟨childOf left i, childOf_injective left i⟩ : Fin 7 ↪ SquareSummand).trans
+          sE.toEmbedding)) ⊆
         children k p (sE (anchorOf left i)) := by
       intro n hn
       rw [Finset.mem_map] at hn
       obtain ⟨j, hj, rfl⟩ := hn
       rw [Finset.mem_filter] at hj
-      simp only [Function.Embedding.trans_apply, Function.Injective.embedding_apply,
-        Equiv.toEmbedding_apply]
+      change sE (childOf left i j) ∈ children k p (sE (anchorOf left i))
       rw [children, Finset.mem_filter]
       have hc := childOf_ne left i j hi hj.2
       refine ⟨(hone _).2 hc, ?_⟩
@@ -324,11 +326,13 @@ theorem anchorTest_of_mem (p : Fin 14236) (left : Bool)
     rwa [Finset.card_map, card_nonzero] at this
   refine ⟨?_, ?_⟩
   · have hsub : ((Finset.univ.filter fun i : Fin 7 => i ≠ 0).map
-        ((anchorOf_injective left).embedding.trans sE.toEmbedding)) ⊆
+        ((⟨anchorOf left, anchorOf_injective left⟩ : Fin 7 ↪ SquareSummand).trans
+          sE.toEmbedding)) ⊆
         (rankTwo k p).filter (Useful k p) := by
       intro n hn
       rw [Finset.mem_map] at hn
       obtain ⟨i, hi, rfl⟩ := hn
+      change sE (anchorOf left i) ∈ (rankTwo k p).filter (Useful k p)
       rw [Finset.mem_filter] at hi ⊢
       exact ⟨htwo i hi.2, huseful i hi.2⟩
     have := Finset.card_le_card hsub
@@ -371,6 +375,7 @@ theorem catalogue_excluded (hk : CharP k 3 ∨ CharZero k) (p : Fin 14236)
       · exact neg2_not_bad.2
     exact not_mem_of_not_anchorTest p ((hf.1 p).2 hb) (hf.2.2.2 p hn) left
 
+open Classical in
 /-- The excluded set has 89 elements. -/
 theorem card_excluded (hk : CharP k 3 ∨ CharZero k) :
     (Finset.univ.filter fun p : Fin 14236 => ¬ RankBounds k p ∨ p = 2445 ∨ p = 5969).card = 89 := by
@@ -386,8 +391,8 @@ theorem card_excluded (hk : CharP k 3 ∨ CharZero k) :
   · rw [h87]
     have : (Finset.univ.filter fun p : Fin 14236 => p = 2445 ∨ p = 5969) = {2445, 5969} := by
       ext p; simp
-    rw [this]
-    rfl
+    have hcard : ({2445, 5969} : Finset (Fin 14236)).card = 2 := by decide
+    rw [this, hcard] <;> norm_num
   · rw [Finset.disjoint_filter]
     intro p _ h1 h2
     exact h1 (hrb p h2)

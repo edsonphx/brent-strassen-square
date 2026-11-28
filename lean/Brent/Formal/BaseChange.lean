@@ -26,6 +26,23 @@ theorem mem_exponentBox {m : σ →₀ ℕ} {n : ℕ} (h : m.degree ≤ n) :
   ext i
   simp [a]
 
+private theorem subst_support_bound (m : τ →₀ ℕ)
+    (a : σ → MvPowerSeries τ R)
+    (ha : ∀ i, constantCoeff (a i) = 0) (g : MvPowerSeries σ R) :
+    Function.support (fun d : σ →₀ ℕ =>
+      coeff d g • coeff m (d.prod fun i e => a i ^ e)) ⊆
+        (↑(exponentBox (σ := σ) m.degree) : Set (σ →₀ ℕ)) := by
+  classical
+  intro d hd
+  by_contra hn
+  have hdeg : m.degree < d.degree := lt_of_not_ge (fun h => hn (mem_exponentBox h))
+  have hlow : LowZero d.degree (d.prod fun i e => a i ^ e) := by
+    rw [Finsupp.prod_fintype _ _ (fun _ => pow_zero _), Finsupp.degree_eq_sum]
+    exact prod_lowZero (fun i => lowZero_one_of_constantCoeff (ha i)) d _
+  apply hd
+  change coeff d g • coeff m (d.prod fun i e => a i ^ e) = 0
+  rw [hlow m hdeg, smul_zero]
+
 /-- Centered substitution is natural under any coefficient ring homomorphism. -/
 theorem map_subst_centered (ρ : R →+* S) {b : σ → MvPowerSeries τ R}
     (hb : ∀ i, constantCoeff (b i) = 0) (f : MvPowerSeries σ R) :
@@ -35,30 +52,28 @@ theorem map_subst_centered (ρ : R →+* S) {b : σ → MvPowerSeries τ R}
   let b' : σ → MvPowerSeries τ S := fun i => MvPowerSeries.map ρ (b i)
   have hb' : ∀ i, constantCoeff (b' i) = 0 := by
     intro i
-    rw [← coeff_zero_eq_constantCoeff_apply, b', coeff_map,
+    change constantCoeff (MvPowerSeries.map ρ (b i)) = 0
+    rw [← coeff_zero_eq_constantCoeff_apply, coeff_map,
       coeff_zero_eq_constantCoeff_apply, hb i, map_zero]
   ext m
   rw [coeff_map, coeff_subst (hasSubst_of_constantCoeff_zero hb),
     coeff_subst (hasSubst_of_constantCoeff_zero hb')]
-  have bound {T : Type*} [CommRing T] (a : σ → MvPowerSeries τ T)
-      (ha : ∀ i, constantCoeff (a i) = 0) (g : MvPowerSeries σ T) :
-      Function.support (fun d : σ →₀ ℕ =>
-        coeff d g • coeff m (d.prod fun i e => a i ^ e)) ⊆ exponentBox m.degree := by
-    intro d hd
-    by_contra hn
-    have hdeg : m.degree < d.degree := lt_of_not_ge (fun h => hn (mem_exponentBox h))
-    have hlow : LowZero d.degree (d.prod fun i e => a i ^ e) := by
-      rw [Finsupp.prod_fintype _ _ (fun _ => pow_zero _), Finsupp.degree_eq_sum]
-      exact prod_lowZero (fun i => lowZero_one_of_constantCoeff (ha i)) d _
-    apply hd
-    simp [hlow m hdeg]
-  rw [finsum_eq_sum_of_support_subset _ (bound b hb f),
-    finsum_eq_sum_of_support_subset _ (bound b' hb' (MvPowerSeries.map ρ f)), map_sum]
+  have h₁ : (∑ᶠ d : σ →₀ ℕ, coeff d f • coeff m (d.prod fun i e => b i ^ e)) =
+      ∑ d ∈ exponentBox m.degree, coeff d f • coeff m (d.prod fun i e => b i ^ e) :=
+    finsum_eq_sum_of_support_subset _ (subst_support_bound m b hb f)
+  have h₂ : (∑ᶠ d : σ →₀ ℕ, coeff d (MvPowerSeries.map ρ f) •
+      coeff m (d.prod fun i e => b' i ^ e)) =
+      ∑ d ∈ exponentBox m.degree, coeff d (MvPowerSeries.map ρ f) •
+        coeff m (d.prod fun i e => b' i ^ e) :=
+    finsum_eq_sum_of_support_subset _ (subst_support_bound m b' hb' (MvPowerSeries.map ρ f))
+  rw [h₁, h₂, map_sum]
   apply Finset.sum_congr rfl
   intro d _
   simp only [smul_eq_mul, map_mul, coeff_map]
-  congr 1
-  simp only [Finsupp.prod_fintype _ _ (fun _ => pow_zero _), map_prod, map_pow, b']
+  have hprod : MvPowerSeries.map ρ (d.prod fun i e => b i ^ e) =
+      d.prod fun i e => b' i ^ e := by
+    simp only [Finsupp.prod_fintype _ _ (fun _ => pow_zero _), map_prod, map_pow, b']
+  rw [← hprod, coeff_map]
 
 /-- An inverse coordinate tuple stays an inverse tuple after base change. -/
 theorem inverse_tuple_baseChange (ρ : R →+* S)

@@ -1,6 +1,7 @@
 import Brent.Groebner.Basic
 import Brent.KernelCheck.QuadraticCertificates
 import Brent.Matching
+import Mathlib.Algebra.Field.ZMod
 
 /-!
 # §4, Buchberger step (Row 11): the 54 quadrics form a Gröbner basis
@@ -85,7 +86,7 @@ theorem e_lt_of (i j i' j' : Fin 54) (h : 54 * i'.val + j'.val < 54 * i.val + j.
   have hj := j.isLt
   have hi' := i'.isLt
   have hj' := j'.isLt
-  show toLex (e i j : σL →₀ ℕ) < toLex (e i' j' : σL →₀ ℕ)
+  apply (MonomialOrder.lex_lt_iff (σ := σL)).mpr
   rw [Finsupp.Lex.lt_iff]
   by_cases hii : i'.val < i.val
   · refine ⟨toLex (Sum.inl i'), fun k' hk' => ?_, ?_⟩
