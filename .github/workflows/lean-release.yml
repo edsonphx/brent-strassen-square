@@ -1,8 +1,8 @@
-name: Publish Lean v1.2.0
+name: Publish Lean v1.2.1
 
 on:
   push:
-    tags: [v1.2.0]
+    tags: [v1.2.1]
 
 permissions:
   contents: write
@@ -18,11 +18,12 @@ jobs:
           persist-credentials: false
       - name: Package the verified source and checkpoint
         env:
-          ASSET_REF: refs/heads/codex/lean-v1.2.0-assets
+          ASSET_REF: refs/heads/codex/lean-v1.2.1-assets
         run: |
           commit="$(git rev-parse HEAD)"
           git fetch --no-tags --depth=2 origin "$ASSET_REF"
           test "$(git rev-parse FETCH_HEAD^)" = "$commit"
+          sha256sum --check --strict SHA256SUMS.txt
           sha256sum --check --strict lean/PROOF_SHA256SUMS.txt
 
           source="brent-strassen-square-${GITHUB_REF_NAME}-source.tar.gz"

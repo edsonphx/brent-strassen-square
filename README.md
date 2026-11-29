@@ -43,7 +43,7 @@ axiom audit passed using only `propext`, `Classical.choice`, and `Quot.sound`.
 - [Linux reproduction and checkpoint guide](lean/BUILD.md)
 - [Cloud configuration and certificate timings](lean/HARDWARE.md)
 - [Axiom audit and proof source hashes](lean/AXIOM_AUDIT.md)
-- [Lean v1.2.0 source and compiled checkpoint](https://github.com/edsonphx/brent-strassen-square/releases/tag/v1.2.0)
+- [Lean v1.2.1 source and compiled checkpoint](https://github.com/edsonphx/brent-strassen-square/releases/tag/v1.2.1)
 
 ## Verify
 
