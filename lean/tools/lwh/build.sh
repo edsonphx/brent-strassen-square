@@ -24,7 +24,7 @@ for (( start=first; start<=last; start+=workers )); do
         printf -v target '+Brent.Generated.LWHKernelBlocks.K%02d' "$block"
         targets+=("$target")
     done
-    printf 'Building %s through %s\n' "${targets[0]#+}" "${targets[-1]#+}"
+    printf 'Building %s through %s\n' "${targets[0]#+}" "${target#+}"
     SECONDS=0
     LEAN_NUM_THREADS=$workers lake --rehash build "${targets[@]}"
     printf 'Group wall time: %s s\n' "$SECONDS"
