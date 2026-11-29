@@ -1,3 +1,4 @@
+import Mathlib.Tactic.NormNum.Prime
 import Brent.KernelCheck.QuadraticCertificates
 import Mathlib.LinearAlgebra.Matrix.AbsoluteValue
 
@@ -81,7 +82,7 @@ theorem det_abs_le_factorial {n : Type*} [Fintype n] [DecidableEq n]
 
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 0 in
-theorem censusPrime_isPrime : Nat.Prime 65521 := by decide +kernel
+theorem censusPrime_isPrime : Nat.Prime 65521 := by norm_num
 
 /-- The squared Hadamard expression appearing in the Python program is smaller
 than the squared selected prime for every allowed minor size. -/

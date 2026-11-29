@@ -212,6 +212,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="list inventory without building")
     parser.add_argument("--build-only", action="store_true", help="omit independent kernel replay, not the axiom audit")
     parser.add_argument("--cache", action="store_true", help="fetch prebuilt Mathlib dependencies")
+    parser.add_argument("--prepare-only", action="store_true",
+                        help="verify catalogue inputs and optionally fetch Mathlib; do not build proof modules")
     parser.add_argument("--prioritize-proofs", action="store_true",
                         help="build high-risk mathematical targets and their dependencies first")
     parser.add_argument("--keep-going", action="store_true",
@@ -242,6 +244,9 @@ def main():
         if not mathlib:
             raise ValueError("No Mathlib imports found")
         run("lake", "exe", "cache", "get", *mathlib)
+    if args.prepare_only:
+        report("Preparation complete; proof modules were not built")
+        return
     failed, blocked = set(), set()
     for i, m in enumerate(ordered, 1):
         report(f"BUILD [{i}/{len(ordered)}] {m}")

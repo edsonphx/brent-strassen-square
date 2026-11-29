@@ -138,7 +138,7 @@ theorem anchor_exclusion (hk : CharP k 3 ∨ CharZero k) (p : Fin 14236)
 
 /-- Lines 696–702: 89 catalogue entries are excluded in total. -/
 theorem excluded_count (hk : CharP k 3 ∨ CharZero k) :
-    (Finset.univ.filter fun p : Fin 14236 => ¬ RankBounds k p ∨ p = 2445 ∨ p = 5969).card = 89 :=
+    (open Classical in (Finset.univ.filter fun p : Fin 14236 => ¬ RankBounds k p ∨ p = 2445 ∨ p = 5969).card = 89) :=
   card_excluded hk
 
 end Brent.Section7

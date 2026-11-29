@@ -1,5 +1,15 @@
 # Release and archive
 
+## Lean v1.2.0
+
+The [Lean release](https://github.com/edsonphx/brent-strassen-square/releases/tag/v1.2.0)
+packages the tagged proofs, pinned dependencies and a Linux checkpoint for
+the 25 LWH kernel certificate blocks. See the [release notes](lean/RELEASE_NOTES.md)
+and [axiom audit](lean/AXIOM_AUDIT.md). The asset manifest records SHA-256
+checksums for both archives.
+
+## Preprint releases
+
 The GitHub release and Zenodo archive preserve tagged snapshots of the
 preprint, its source, the verification data, and the verifier.
 

@@ -1,0 +1,46 @@
+name: Publish Lean v1.2.0
+
+on:
+  push:
+    tags: [v1.2.0]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'edsonphx/brent-strassen-square'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Package the verified source and checkpoint
+        env:
+          ASSET_REF: refs/heads/codex/lean-v1.2.0-assets
+        run: |
+          commit="$(git rev-parse HEAD)"
+          git fetch --no-tags --depth=2 origin "$ASSET_REF"
+          test "$(git rev-parse FETCH_HEAD^)" = "$commit"
+          sha256sum --check --strict lean/PROOF_SHA256SUMS.txt
+
+          source="brent-strassen-square-${GITHUB_REF_NAME}-source.tar.gz"
+          checkpoint="lwh-checkpoint-linux-x86_64-${GITHUB_REF_NAME}.tar.gz"
+          git archive --format=tar --prefix="brent-strassen-square-${GITHUB_REF_NAME}/" "$commit" |
+            gzip -n > "$source"
+          git show "FETCH_HEAD:$checkpoint" > "$checkpoint"
+          git show FETCH_HEAD:CHECKPOINT.sha256 | sha256sum --check --strict
+          sha256sum "$source" "$checkpoint" > SHA256SUMS.txt
+          cp lean/RELEASE_NOTES.md release-notes.md
+          printf '\nSource commit `%s`.\n' "$commit" >> release-notes.md
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "brent-strassen-square-${GITHUB_REF_NAME}-source.tar.gz" \
+            "lwh-checkpoint-linux-x86_64-${GITHUB_REF_NAME}.tar.gz" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Strassen-square Lean formalization $GITHUB_REF_NAME" \
+            --notes-file release-notes.md

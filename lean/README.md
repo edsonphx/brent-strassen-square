@@ -39,7 +39,7 @@ The rank uses a 2155 × 2155 integer minor certified modulo three in six
 kernel blocks (`Brent/Generated/SmoothBlocks`). Each block takes several GB
 and about fifteen minutes, so build them one at a time.
 
-Drafted, not yet built: the §7 Li–Wang–Hu comparison point (`Brent.LWH.lwh_point`). It is the
+The §7 Li–Wang–Hu comparison point (`Brent.LWH.lwh_point`). It is the
 AlphaTensor decomposition of Li–Wang–Hu §5.2.2 (their `s526`, zero-based DeepMind catalogue index 1403).
 In characteristics three and zero its Jacobian has rank 2155 and its tangent space dimension 197.
 Over every field its 146 isotropy and scaling generators are tangent and span 143 dimensions.
@@ -58,73 +58,22 @@ Hadamard bound, frozen-frame formal elimination and its residual quotient,
 and exact anchor counts. See [AUDIT_TABLE.md](AUDIT_TABLE.md) for the
 claim-to-declaration mapping and [STATUS.md](STATUS.md) for historical evidence.
 
-The earlier successful builds are historical; a full build, axiom audit and
-kernel replay of the current combined source have not yet been recorded.
+All 635 proof modules built against the released sources. The final
+`Brent.Section7` dependency build completed 3,052 Lake jobs, and standalone
+`Audit.lean` passed using only `propext`, `Classical.choice`, and `Quot.sound`.
+See the [release axiom audit](AXIOM_AUDIT.md).
+
 The pinned original catalogue has been independently checked, including all
-33,483,072 coordinates and 341 generated file hashes; see
-[the source replay record](Brent/Catalogue/SOURCE_REPLAY.md). This is an
-external data-integrity check, not a Lean proof of NPZ parsing or SHA-256.
+33,483,072 coordinates and 341 generated file hashes. The
+[source replay record](Brent/Catalogue/SOURCE_REPLAY.md) documents the external
+data-integrity check.
 
-## Full verification from a fresh clone (any supported platform)
+## Build and verify on Linux
 
-Prerequisites: Git, [Elan](https://lean-lang.org/install/) with `lake` on PATH,
-and Python 3.10 or newer with NumPy installed in the selected Python
-environment (`python3 -m pip install numpy`). Use `python` in place of `python3`
-if that is the Python 3 command on your system. The toolchain must provide
-`leanchecker` for independent replay. Lean and Mathlib revisions are pinned by
-`lean-toolchain` and `lake-manifest.json`. From the repository root of a fresh clone:
-
-```sh
-python3 lean/tools/verify_all.py --cache
-```
-
-This command uses the relevant Mathlib cache. Omit `--cache` to build dependencies
-from source or reuse a prepared cache without fetching it again. The Python driver
-uses no platform-specific shell utilities and does not delete builds or update the
-pinned dependency revisions. Do not run `lake clean` between attempts.
-If the catalogue is not already in the repository, Downloads, `/tmp` or the
-local cache, the driver downloads the pinned file and verifies its SHA-256.
-A fresh clone needs network access for dependencies and the catalogue, unless
-these have already been supplied locally.
-Use `--npz /path/to/alphatensor_14236_factorizations.npz` to select a local copy.
-Generated files are verified against the pinned manifest and regenerated only
-if missing or changed. The driver checks every source coordinate and all
-versioned rank-exclusion witnesses before compiling.
-
-The driver discovers **every** `Brent/**/*.lean` source, `Brent.lean`, all
-manifest-listed generated catalogue modules, and `Audit.lean`. It builds
-modules individually in dependency order with `LEAN_NUM_THREADS=1` by default
-and runs the axiom audit last. It then invokes `leanchecker` once per module,
-including `Brent/CM`, the full LWH proof, and the audit module. Every command
-must succeed before the final `PASS` line is printed. Module builds reuse the
-Lake cache; replay is intentionally repeated. Running it again after a failure
-reuses completed builds. Sequential scheduling limits project-level concurrency
-but is not a guarantee that every individual Lean process fits available RAM.
-
-Useful options:
-
-```bash
-python3 lean/tools/verify_all.py --list       # inspect the complete inventory
-python3 lean/tools/verify_all.py --build-only # build + axiom audit; skip independent replay
-python3 lean/tools/verify_all.py --prioritize-proofs --keep-going --cache # development: collect independent failures
-```
-
-The development flags change only build order and failure handling. `--keep-going` never reports success or runs the final audit/replay when a build has failed; blocked modules are identified in the log. All compilation is still delegated to Lake, preserving its dependency checks and incremental cache.
-
-For an optional persistent log without shell-specific pipelines, use
-`python3 lean/tools/verify_all.py --cache --log lean-build.log`.
-
-`lake build Brent` remains the lightweight library target and is **not** a
-complete verification command. The separate hosted CI retains its existing
-memory-constrained configuration. The local driver does not need the LWH
-release artifact or `tools/lwh/BUILD.txt`; those are CI-only. It compiles LWH
-from the versioned sources.
-
-`Audit.lean` checks transitive axioms of its listed theorems against the three
-standard axioms `propext`, `Classical.choice`, and `Quot.sound`. `leanchecker`
-replays the project declarations against their imported environments. A successful
-local run is evidence for the checked revision, not a claim of semantic
-completeness of every natural-language statement.
+Follow the [Linux reproduction guide](BUILD.md) for the pinned toolchain,
+catalogue checks, Mathlib cache, complete build, and standalone audit.
+The [cloud certificate report](HARDWARE.md) records the parallel LWH runs
+and the configuration that completed the remaining heavy blocks.
 
 ## Exact Jacobian rank
 

@@ -10,6 +10,7 @@ entry box; the corners are checked using exact determinant formulas. -/
 
 namespace Brent.PaperDetails.HadamardSmall
 open Matrix
+open scoped BigOperators
 
 section Corners
 variable {n : Type*} [Fintype n] [DecidableEq n]
@@ -88,12 +89,14 @@ theorem corner_dominates_aux (B : ℤ) (hB : 0 < B) (S : Finset (n × n))
       · exact ⟨B, Or.inl rfl, h.trans_eq (max_eq_left (le_of_not_ge hPQ))⟩
     let T := replaceEntry M i j t
     have hT (a b : n) : |T a b| ≤ B := by
-      rw [T, replaceEntry_apply]
+      dsimp only [T]
+      rw [replaceEntry_apply]
       split_ifs
       · rcases ht with rfl | rfl <;> simp [abs_of_pos hB]
       · exact hM a b
     have hTF (a b : n) (hab : (a,b) ∉ S) : T a b = B ∨ T a b = -B := by
-      rw [T, replaceEntry_apply]
+      dsimp only [T]
+      rw [replaceEntry_apply]
       split_ifs with he
       · exact ht
       · exact hfixed a b (by simpa [he] using hab)
@@ -118,27 +121,115 @@ theorem det4_formula (A : Matrix (Fin 4) (Fin 4) ℤ) :
   simp [Brent.Catalogue.det4, Brent.Catalogue.det3, Fin.ofNat]
   <;> ring
 
-set_option maxRecDepth 32768 in
+set_option maxRecDepth 4096 in
 set_option maxHeartbeats 0 in
 theorem sign_two_check : ∀ s : Fin 2 → Fin 2 → Bool,
     (sign (s 0 0) * sign (s 1 1) - sign (s 0 1) * sign (s 1 0))^2 ≤ (2 : ℤ)^2 := by
-  decide +kernel
+  intro s
+  generalize s 0 0 = b00
+  generalize s 0 1 = b01
+  generalize s 1 0 = b10
+  generalize s 1 1 = b11
+  cases b00 <;> cases b01 <;> cases b10 <;> cases b11 <;> decide
 
-set_option maxRecDepth 32768 in
+set_option maxRecDepth 4096 in
 set_option maxHeartbeats 0 in
 theorem sign_three_check : ∀ s : Fin 3 → Fin 3 → Bool,
     (Brent.Catalogue.det3 (sign (s 0 0)) (sign (s 0 1)) (sign (s 0 2))
       (sign (s 1 0)) (sign (s 1 1)) (sign (s 1 2))
       (sign (s 2 0)) (sign (s 2 1)) (sign (s 2 2)))^2 ≤ (3 : ℤ)^3 := by
-  decide +kernel
+  intro s
+  generalize s 0 0 = b00
+  generalize s 0 1 = b01
+  generalize s 0 2 = b02
+  generalize s 1 0 = b10
+  generalize s 1 1 = b11
+  generalize s 1 2 = b12
+  generalize s 2 0 = b20
+  generalize s 2 1 = b21
+  generalize s 2 2 = b22
+  cases b00 <;> cases b01 <;> cases b02 <;> cases b10 <;> cases b11 <;> cases b12 <;> cases b20 <;> cases b21 <;> cases b22 <;> decide
 
-set_option maxRecDepth 131072 in
+private theorem sign_mul_self (b : Bool) : sign b * sign b = 1 := by
+  cases b <;> decide
+
+set_option maxRecDepth 4096 in
 set_option maxHeartbeats 0 in
-/-- Exhaustive exact check on the 2^16 corners. It does not enumerate the
-9^16 integer matrices or rely on an external determinant program. -/
+private theorem normalized_four_check (a b c d e f g h k : Bool) :
+    (Brent.Catalogue.det3 (sign a - 1) (sign b - 1) (sign c - 1)
+      (sign d - 1) (sign e - 1) (sign f - 1)
+      (sign g - 1) (sign h - 1) (sign k - 1))^2 ≤ (4 : ℤ)^4 := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;>
+    cases f <;> cases g <;> cases h <;> cases k <;> decide
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 0 in
+/-- Normalize the first row and column by sign scalings, preserving det^2.
+Only the nine interior signs need to be checked. -/
 theorem sign_four_check : ∀ s : Fin 4 → Fin 4 → Bool,
     (Brent.Catalogue.det4 (fun i j => sign (s (Fin.ofNat 4 i) (Fin.ofNat 4 j))))^2 ≤ (4 : ℤ)^4 := by
-  decide +kernel
+  intro s
+  let A := signMat s
+  change (Brent.Catalogue.det4 (fun i j => A (Fin.ofNat 4 i) (Fin.ofNat 4 j)))^2 ≤ _
+  rw [← det4_formula A]
+  let r : Fin 4 → ℤ := fun i => sign (s i 0)
+  let c : Fin 4 → ℤ := fun j => sign (s 0 0) * sign (s 0 j)
+  let R : Matrix (Fin 4) (Fin 4) ℤ := Matrix.of (fun i j => r i * A i j)
+  let T : Matrix (Fin 4) (Fin 4) ℤ := Matrix.of (fun i j => c j * R i j)
+  have hr (i : Fin 4) : r i * r i = 1 := sign_mul_self _
+  have hc (j : Fin 4) : c j * c j = 1 := by
+    change (sign (s 0 0) * sign (s 0 j)) * (sign (s 0 0) * sign (s 0 j)) = 1
+    calc
+      _ = (sign (s 0 0) * sign (s 0 0)) * (sign (s 0 j) * sign (s 0 j)) := by ring
+      _ = 1 := by simp only [sign_mul_self, one_mul]
+  have hp (v : Fin 4 → ℤ) (hv : ∀ i, v i * v i = 1) :
+      (∏ i, v i)^2 = 1 := by
+    rw [pow_two, ← Finset.prod_mul_distrib]
+    simp only [hv, Finset.prod_const_one]
+  have hR : R.det = (∏ i, r i) * A.det := by
+    first | exact Matrix.det_mul_column r A | exact Matrix.det_mul_row r A
+  have hT : T.det = (∏ j, c j) * R.det := by
+    first | exact Matrix.det_mul_row c R | exact Matrix.det_mul_column c R
+  have hdet : T.det^2 = A.det^2 := by
+    simp only [hT, hR, mul_pow, hp r hr, hp c hc, one_mul]
+  have hrow (j : Fin 4) : T 0 j = 1 := by
+    change c j * c j = 1
+    exact hc j
+  have hcol (i : Fin 4) : T i 0 = 1 := by
+    change (sign (s 0 0) * sign (s 0 0)) * (sign (s i 0) * sign (s i 0)) = 1
+    simp only [sign_mul_self, one_mul]
+  have hsign (i j : Fin 4) : T i j = 1 ∨ T i j = -1 := by
+    have hs : T i j * T i j = 1 := by
+      change (c j * (r i * sign (s i j))) * (c j * (r i * sign (s i j))) = 1
+      calc
+        _ = (c j * c j) * (r i * r i) * (sign (s i j) * sign (s i j)) := by ring
+        _ = 1 := by simp only [hc, hr, sign_mul_self, one_mul]
+    have hz : (T i j - 1) * (T i j + 1) = 0 := by
+      calc
+        _ = T i j * T i j - 1 := by ring
+        _ = 0 := by rw [hs] <;> norm_num
+    rcases mul_eq_zero.mp hz with h | h
+    · left; omega
+    · right; omega
+  let t (i j : Fin 4) : Bool := decide (T i j = 1)
+  have ht (i j : Fin 4) : sign (t i j) = T i j := by
+    rcases hsign i j with h | h <;> norm_num [t, sign, h]
+  have hexp : T.det = Brent.Catalogue.det3
+      (T 1 1 - 1) (T 1 2 - 1) (T 1 3 - 1)
+      (T 2 1 - 1) (T 2 2 - 1) (T 2 3 - 1)
+      (T 3 1 - 1) (T 3 2 - 1) (T 3 3 - 1) := by
+    rw [det4_formula]
+    change
+      T 0 0 * Brent.Catalogue.det3 (T 1 1) (T 1 2) (T 1 3) (T 2 1) (T 2 2) (T 2 3) (T 3 1) (T 3 2) (T 3 3)
+      - T 0 1 * Brent.Catalogue.det3 (T 1 0) (T 1 2) (T 1 3) (T 2 0) (T 2 2) (T 2 3) (T 3 0) (T 3 2) (T 3 3)
+      + T 0 2 * Brent.Catalogue.det3 (T 1 0) (T 1 1) (T 1 3) (T 2 0) (T 2 1) (T 2 3) (T 3 0) (T 3 1) (T 3 3)
+      - T 0 3 * Brent.Catalogue.det3 (T 1 0) (T 1 1) (T 1 2) (T 2 0) (T 2 1) (T 2 2) (T 3 0) (T 3 1) (T 3 2) = _
+    simp only [hrow, hcol, Brent.Catalogue.det3] <;> ring
+  have hb : T.det^2 ≤ (4 : ℤ)^4 := by
+    rw [hexp, ← ht 1 1, ← ht 1 2, ← ht 1 3, ← ht 2 1, ← ht 2 2, ← ht 2 3,
+      ← ht 3 1, ← ht 3 2, ← ht 3 3]
+    exact normalized_four_check (t 1 1) (t 1 2) (t 1 3) (t 2 1) (t 2 2) (t 2 3) (t 3 1) (t 3 2) (t 3 3)
+  simpa only [hdet] using hb
 
 /-- Squared Hadamard inequality for sign matrices in the relevant sizes. -/
 theorem sign_bound (m : ℕ) (hm : m ≤ 4) (s : Fin m → Fin m → Bool) :
@@ -150,7 +241,11 @@ theorem sign_bound (m : ℕ) (hm : m ≤ 4) (s : Fin m → Fin m → Bool) :
     change (sign (s 0 0))^2 ≤ (1 : ℤ)^1
     cases h : s 0 0 <;> simp [sign, h]
   · simpa only [Matrix.det_fin_two, signMat] using sign_two_check s
-  · simpa only [Matrix.det_fin_three, signMat, Brent.Catalogue.det3] using sign_three_check s
+  · have h := sign_three_check s
+    simp only [Brent.Catalogue.det3] at h
+    simp only [Matrix.det_fin_three, signMat]
+    ring_nf at h ⊢
+    exact h
   · rw [det4_formula]
     exact sign_four_check s
 

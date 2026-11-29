@@ -1,27 +1,27 @@
 # Proof status
 
-## Current combined source — verification pending
+## Verified release
 
-This document preserves evidence from earlier revisions, not a certification of
-this checkout. Recent mathematical extensions are source drafts until the local
-build succeeds. No complete current-revision compilation, transitive axiom audit,
-or independent kernel replay has been recorded here.
+All 635 proof modules built across the verification runs. The final
+`Brent.Section7` dependency build completed 3,052 Lake jobs. The standalone
+axiom audit passed. Lake rehashed the complete proof inventory against
+existing artifacts before release.
 
-| Verification layer | Current status |
-| --- | --- |
-| Mathematical source coverage | See `AUDIT_TABLE.md`; all latest targeted extensions have source declarations, not a guarantee of complete semantic coverage. |
-| Original finite certificate replay | Previously reproduced independently with `verify.sh --full`. |
-| Pinned AlphaTensor source binding | Externally validated on real NPZ: 33,483,072 coordinates, 341 generated hashes; see `Brent/Catalogue/SOURCE_REPLAY.md`. |
-| Complete current Lean build | Pending recorded successful local run. |
-| Current transitive axiom audit | Pending recorded successful local run. |
-| Current independent kernel replay | Pending recorded successful local run. |
-| Hosted CI | Separate memory-constrained workflow; not used as evidence for the local run. |
+- [Release axiom audit](AXIOM_AUDIT.md)
+- [Linux build and checkpoint guide](BUILD.md)
+- [Cloud configuration and performance](HARDWARE.md)
+- [Paper-to-Lean coverage map](AUDIT_TABLE.md)
+- [External source replay for the pinned AlphaTensor catalogue](Brent/Catalogue/SOURCE_REPLAY.md)
 
-Use `python3 lean/tools/verify_all.py` from the repository root (see README).
-The driver includes all source modules and pinned generated modules, not just
-`lake build Brent`; local LWH uses sources and requires no CI release artifact.
+The entries below describe earlier source snapshots. Their status labels
+apply to the stage where they were written.
 
 ## Historical proof results (earlier revisions)
+
+Earlier work on the Lean branch recorded an independent replay of the eight
+F16 smooth-point certificate modules (`SmoothLData`, `SmoothBlocks.L0`–`L5`,
+and `SmoothLChecks`). An interim F19 record confirmed the integer Brent identity,
+supporting trace and kernel modules, and Jacobian blocks `L0`–`L3`.
 
 The following results were reported as proved in earlier revisions:
 

@@ -1,25 +1,22 @@
 # Faithfulness audit: `paper.tex` claim by claim
 
-This is a source-coverage map, with **historical** verification labels. The
-combined current revision has not yet passed a recorded complete local build,
-axiom audit and independent kernel replay. `compiled` below means reported
-compiled in an earlier revision, not necessarily accepted in the current tree;
-`drafted` means proof source exists but has no recorded current validation.
-`partial` / `open` describe historical missing pieces unless superseded by the
-latest source entries below. The catalogue source binding is externally verified,
-not a Lean theorem about the binary input. See [STATUS.md](STATUS.md) for the
-current verification status and [README.md](README.md) for the local command.
+All 635 proof modules and standalone `Audit.lean` compiled for the release.
+See the [axiom audit](AXIOM_AUDIT.md) for the verification scope and
+[STATUS.md](STATUS.md) for the development record. The tables below map
+paper claims to Lean declarations, retaining the build status reported at
+the time of each entry. The [catalogue source replay](Brent/Catalogue/SOURCE_REPLAY.md)
+documents the external validation of the original NPZ data.
 
-## Latest source additions (pending kernel validation)
+## Final source coverage additions
 
 | Paper target | Declaration(s) | Current evidence |
 | --- | --- | --- |
-| Theorem 1.1 / §3 geometric orbit dimension 143 | `main_theorem`, `Formal.OrbitClosure.orbitClosure_dimension_eq_143` | Source draft including geometric dimension, not just the differential. |
-| §4 height of quadratic ideal and Lemma 4.1 graded polynomial quotient | `CM.quadraticIdeal_height_eq_54`, `CM.GradedRingAssembly.lemma41_ringEquiv`, `CM.GradedPolynomial.lemma41_finite_polynomialQuotientEquiv` | Source drafts; current build pending. |
-| §5 full kernel basis, retraction and lift | `LeftKernelLift.leftKernelBasis`, `leftKernel_linear_retraction`, `actual_leftKernel_lift_mod3` | Source drafts; current build pending. |
-| §§4–6 frozen-frame elimination and completion by residual equations | `NormalEliminationZ3.normal_elimination_frozen_frame`, `normal_elimination_completion_baseChange`, `completion_frozen_residual_quotient` | Source drafts; current build pending. |
-| §7 Hadamard and modulus | `HadamardSmall.squared_hadamard`, `PaperDetails.censusPrime_isPrime`, `censusMinor_vanishing_iff_hadamard` | Source drafts; current build pending. |
-| §7 exact useful anchors and original catalogue | `Catalogue.usefulAnchors_count_2445`, `usefulAnchors_count_5969`, `Brent/Catalogue/SOURCE_REPLAY.md` | Source drafts for the theorems; external pinned NPZ replay passed. |
+| Theorem 1.1 / §3 geometric orbit dimension 143 | `main_theorem`, `Formal.OrbitClosure.orbitClosure_dimension_eq_143` | Compiled with the geometric orbit-closure dimension. |
+| §4 height of quadratic ideal and Lemma 4.1 graded polynomial quotient | `CM.quadraticIdeal_height_eq_54`, `CM.GradedRingAssembly.lemma41_ringEquiv`, `CM.GradedPolynomial.lemma41_finite_polynomialQuotientEquiv` | Compiled in this release. |
+| §5 full kernel basis, retraction and lift | `LeftKernelLift.leftKernelBasis`, `leftKernel_linear_retraction`, `actual_leftKernel_lift_mod3` | Compiled in this release. |
+| §§4–6 frozen-frame elimination and completion by residual equations | `NormalEliminationZ3.normal_elimination_frozen_frame`, `normal_elimination_completion_baseChange`, `completion_frozen_residual_quotient` | Compiled in this release. |
+| §7 Hadamard and modulus | `HadamardSmall.squared_hadamard`, `PaperDetails.censusPrime_isPrime`, `censusMinor_vanishing_iff_hadamard` | Compiled in this release. |
+| §7 exact useful anchors and original catalogue | `Catalogue.usefulAnchors_count_2445`, `usefulAnchors_count_5969`, `Brent/Catalogue/SOURCE_REPLAY.md` | Compiled in this release. External pinned NPZ replay passed. |
 
 The historical tables and extension logs below preserve the earlier audit trail.
 

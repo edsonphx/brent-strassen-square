@@ -33,6 +33,18 @@ The anchor test excludes two of these entries from both family closures.
 The 14,147 remaining entries all have the full profile and their membership
 in the closures is unresolved.
 
+## Lean formalization
+
+The Lean release formalizes the local dimension theorem in characteristics
+three and zero. All 635 proof modules built, and the standalone transitive
+axiom audit passed using only `propext`, `Classical.choice`, and `Quot.sound`.
+
+- [Formalization and theorem statements](lean/README.md)
+- [Linux reproduction and checkpoint guide](lean/BUILD.md)
+- [Cloud configuration and certificate timings](lean/HARDWARE.md)
+- [Axiom audit and proof source hashes](lean/AXIOM_AUDIT.md)
+- [Lean v1.2.0 source and compiled checkpoint](https://github.com/edsonphx/brent-strassen-square/releases/tag/v1.2.0)
+
 ## Verify
 
 Use Python 3.9 or newer with NumPy installed. From the repository root run
